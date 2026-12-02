@@ -168,11 +168,11 @@
   function buildLines(){
     if(nfLine){scene.remove(nfLine);nfLine.children.forEach(function(o){o.geometry.dispose();o.material.dispose()});nfLine.geometry.dispose();nfLine.material.dispose()}
     var m=D.meta,g=m.grid;
-    // noise zone: a 35% opaque red slab at the base, from the ground up to the loss threshold
+    // noise zone: a 20% opaque red slab at the base, from the ground up to the loss threshold
     var top=thrLoss()*H;
     nfLine=new THREE.Mesh(
       new THREE.BoxGeometry(g.nx,top,g.ny),
-      new THREE.MeshBasicMaterial({color:0xE8222A,transparent:true,opacity:.35,depthWrite:false})
+      new THREE.MeshBasicMaterial({color:0xE8222A,transparent:true,opacity:.2,depthWrite:false})
     );
     // faint outline along the edges of the zone, so the threshold height is easy to see
     nfLine.add(new THREE.LineSegments(new THREE.EdgesGeometry(nfLine.geometry),new THREE.LineBasicMaterial({color:0xE8222A,transparent:true,opacity:.4})));
