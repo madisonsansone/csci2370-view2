@@ -2,8 +2,8 @@
   'use strict';
   var stage=document.getElementById('stage');
   var H=40;               // world height of ratio = 1
-  var cur={fire:'dixie',pal:'heat', enc:'alpha', w:.8,year:2022,sev:{1:true,2:true,3:true},nf:true,r1:true};
-  
+  var cur={fire:'dixie',pal:'heat',enc:'wire',w:.75,year:2022,sev:{1:true,2:true,3:true},nf:true,r1:false,below:false};
+
   //choose fire
   var FIRES={
     dixie: {name:'Dixie Fire',          file:'data/cells_dixie.json',  ignition:'July 14, 2021'},
@@ -15,38 +15,30 @@
   };
   var cache={};
 
-var QS=new URLSearchParams(location.search);
-var STUDY=QS.has('study');                                   // ?study
-if(QS.get('fire')&&FIRES[QS.get('fire')])cur.fire=QS.get('fire');   // ?fire=north
-if(STUDY)document.body.classList.add('study');
-var STUDY_CELLS={                                           // [ix,iy] of the cells marked A, B and C in 2025
-  dixie:{2025:{A:[60,54],B:[17,55],C:[5,48]}},
-  north:{2025:{A:[35,22],B:[42,35],C:[56,32]}}
-};
-var markers=[];
-  
-  var ENC={ //various encoding for severity to play around with
-    alpha:  {1:{op:1,  wire:false,n:1}, 2:{op:.55,wire:false,n:1}, 3:{op:.2, wire:false,n:1}},
-    //wire:   {1:{op:1,  wire:false,n:1}, 2:{op:0.9,  wire:true, n:3}, 3:{op:.3,wire:true, n:1}},
-    
-    wire:  {1:{op:1,  wire:false,n:1},
-           2:{op:1,  wire:true, n:1, clean:true, rings:8, cols:2},
-           //3:{op:.35,wire:true, n:1, clean:true, rings:0}},
-           3:{op:1, wire:true, n:1, clean:true, rings:0, fill:.65}},
-    density:{1:{op:1,  wire:true, n:4}, 2:{op:1,  wire:true, n:2}, 3:{op:1,  wire:true, n:1}}
+  var QS=new URLSearchParams(location.search);
+  var STUDY=QS.has('study');                                   // ?study
+  if(QS.get('fire')&&FIRES[QS.get('fire')])cur.fire=QS.get('fire');   // ?fire=north
+  if(STUDY)document.body.classList.add('study');
+  var STUDY_CELLS={                                           // [ix,iy] of the cells marked A, B and C in 2025
+    dixie:{2025:{A:[60,54],B:[17,55],C:[5,48]}},
+    north:{2025:{A:[35,22],B:[42,35],C:[56,32]}}
   };
-  var LEG={ //which encoding?
-    alpha:  ['High (solid)','Moderate (half transparent)','Low (mostly transparent)'],
-    wire:   ['High (solid mesh)','Moderate (wireframe)','Low (faint wireframe)'],
-    density:['High (dense wireframe)','Moderate (medium wireframe)','Low (sparse wireframe)']
+  var markers=[];
+
+  // severity encoding: mesh + wireframe (the only one kept)
+  var ENC={
+    1:{op:1,wire:false,n:1},                                             // high: solid
+    2:{op:1,wire:true,n:1,clean:true,rings:8,cols:2,top:3,fill:.65},                    // moderate: wireframe
+    3:{op:1,wire:true,n:1,clean:true,rings:0,fill:.4}                // low: faint wireframe
   };
-  
+  var LEG=['High (solid mesh)','Moderate (wireframe)','Low (faint wireframe)'];
+
   var D=null,Y=null,scene,camera,renderer,controls,meshes=[],cellsByMesh=[],extras=[],gridGroup,nfLine,r1Line,raycaster=new THREE.Raycaster(),mouse=new THREE.Vector2();
-  
-  //two color options to play around with 
+
+  //two color options to play around with
   var PALETTES={
     green:  [[0,'#DBE9B4'],[.35,'#8FC16A'],[.65,'#3F9A45'],[1,'#0B5A32']],
-    heat: [[0,'#D9480F'],[.33,'#F5D431'],[.66,'#8FD16A'],[1,'#0B5A32']],   // orange, yellow, light green, dark green  // orange -> yellow -> two kinds of green
+    heat: [[0,'#D9480F'],[.33,'#F5D431'],[.66,'#8FD16A'],[1,'#0B5A32']]   // orange, yellow, light green, dark green
   };
   Object.keys(PALETTES).forEach(function(k){
     PALETTES[k]=PALETTES[k].map(function(s){return [s[0],new THREE.Color(s[1])]});
@@ -63,15 +55,17 @@ var markers=[];
     }
     return R[R.length-1][1].clone();
   }
-  
-  function edgeLines(cs,m,rp,op,rings,cols){
+
+  function edgeLines(cs,m,rp,op,rings,cols,top){
     var E=[[0,0,0,1,0,0],[1,0,0,1,0,1],[1,0,1,0,0,1],[0,0,1,0,0,0],
            [0,1,0,1,1,0],[1,1,0,1,1,1],[1,1,1,0,1,1],[0,1,1,0,1,0],
            [0,0,0,0,1,0],[1,0,0,1,1,0],[1,0,1,1,1,1],[0,0,1,0,1,1]];
     for(var j=1;j<=rings;j++){var f=j/(rings+1);
       E.push([0,f,0,1,f,0],[1,f,0,1,f,1],[1,f,1,0,f,1],[0,f,1,0,f,0]);}
-    for(var j=1;j<=(cols||0);j++){var f=j/(cols+1);   // extra vertical lines on each of the 4 faces
-            E.push([f,0,0,f,1,0],[f,0,1,f,1,1],[0,0,f,0,1,f],[1,0,f,1,1,f]);}
+    for(var j=1;j<=(cols||0);j++){var f=j/(cols+1);
+      E.push([f,0,0,f,1,0],[f,0,1,f,1,1],[0,0,f,0,1,f],[1,0,f,1,1,f]);}
+    for(var j=1;j<=(top||0);j++){var f=j/(top+1);    // stripes across the top face
+      E.push([0,1,f,1,1,f]);}
     var pos=[],col=[];
     cs.forEach(function(c){
       var hh=Math.max(.15,c.sr_plot*H),x0=c.ix+.5-cur.w/2,z0=(m.grid.ny-1-c.iy)+.5-cur.w/2;
@@ -85,11 +79,11 @@ var markers=[];
     var L=new THREE.LineSegments(g,new THREE.LineBasicMaterial({vertexColors:true,transparent:op<1,opacity:op}));
     L.renderOrder=1;return L;
   }
-  
+
   function $(id){return document.getElementById(id)}
   function dark(){var r=document.documentElement.getAttribute('data-theme');return r?r==='dark':window.matchMedia('(prefers-color-scheme:dark)').matches}
-  
-  
+
+
   //load the actual data
   function loadData(key){
     if(cache[key])return Promise.resolve(cache[key]);
@@ -97,39 +91,54 @@ var markers=[];
   }
   loadData(cur.fire).then(function(d){D=d;init();}).catch(function(e){
     stage.insertAdjacentHTML('beforeend','<div id="nodata" style="display:flex">Could not load the data file ('+e.message+'). Serve this folder over http, not file://.</div>')});
-  
+
   //add ignition date
   function setIgnition(){$('ign').innerHTML='<b>Ignition:</b> '+FIRES[cur.fire].ignition}
-  
+
+  // top-down view of the whole grid (north is up)
+  function setView(){
+    var g=D.meta.grid,cx=g.nx/2,cz=g.ny/2;
+    camera.position.set(cx,200,cz+.5);      // tiny z offset keeps OrbitControls stable looking straight down
+    camera.zoom=1.1;camera.updateProjectionMatrix();
+    controls.target.set(cx,0,cz);controls.update();
+  }
+
   function init(){
     var m=D.meta,g=m.grid;
     scene=new THREE.Scene();
     var w=stage.clientWidth,h=stage.clientHeight;
     var span=Math.max(g.nx,g.ny);
     camera=new THREE.OrthographicCamera(-w/h*span*.6,w/h*span*.6,span*.6,-span*.6,-1000,1000);
-    //camera.position.set(g.nx*1.0,g.nx*0.9,-g.ny*0.6+g.ny); 
-    camera.position.set(g.nx*.5+90,110,g.ny*.5+110);
     renderer=new THREE.WebGLRenderer({antialias:true,alpha:true});
     renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,2));
     renderer.setSize(w,h);stage.appendChild(renderer.domElement);
-    var cx=g.nx/2,cz=g.ny/2;
     controls=new THREE.OrbitControls(camera,renderer.domElement);
-    controls.target.set(cx,H*.4,cz);controls.enableDamping=true;controls.dampingFactor=.08;controls.screenSpacePanning=true;
-    controls.minZoom=.5;controls.maxZoom=14;camera.zoom=1.4;camera.updateProjectionMatrix();controls.maxPolarAngle=Math.PI/2.02;
-    camera.lookAt(controls.target);controls.update();
-    scene.add(new THREE.AmbientLight(0xffffff,.75));
-    var dl=new THREE.DirectionalLight(0xffffff,.6);dl.position.set(-40,100,60);scene.add(dl);
+    controls.enableDamping=true;controls.dampingFactor=.08;controls.screenSpacePanning=true;
+    controls.minZoom=.5;controls.maxZoom=14;controls.maxPolarAngle=Math.PI/2.02;
+    setView();
+    // lighting: lower ambient + lights from opposite sides + a light that rides with the camera, so faces stay distinct from every angle
+    scene.add(new THREE.AmbientLight(0xffffff,.5));
+    var dl=new THREE.DirectionalLight(0xffffff,.55);dl.position.set(-40,100,60);scene.add(dl);
+    var dl2=new THREE.DirectionalLight(0xffffff,.45);dl2.position.set(60,70,-80);scene.add(dl2);
+    var head=new THREE.DirectionalLight(0xffffff,.35);head.position.set(.6,.4,1);camera.add(head);scene.add(camera);
     buildBase();buildLines();buildSlider();buildPanel();
-    stage.insertAdjacentHTML('beforeend','<div class="lbl" id="nf-l">noise floor (R = '+(1-m.rh95_floor).toFixed(2)+')</div><div class="lbl" id="r1-l">R = 1 (no change)</div><div id="tip"></div><div id="nodata"></div>');
+    var box='position:absolute;z-index:3;pointer-events:none;font-size:12px;line-height:1.35;padding:5px 8px;border-radius:6px;background:rgba(128,128,128,.14);';
+    stage.insertAdjacentHTML('beforeend',
+      '<div id="key" style="'+box+'right:8px;bottom:8px">'+
+        '<div id="nf-l"><span style="display:inline-block;width:11px;height:11px;margin-right:6px;vertical-align:-1px;background:rgba(224,49,49,.35);border:1px solid #E03131"></span><span id="nf-t">retention threshold (R = '+(1-m.rh95_floor).toFixed(2)+')</span></div>'+
+        '<div id="r1-l"><span style="display:inline-block;width:11px;height:11px;margin-right:6px;vertical-align:-1px;background:rgba(138,143,152,.5);border:1px solid #8a8f98"></span>R = 1 (no change)</div>'+
+      '</div>'+
+      '<div id="tip"></div><div id="nodata"></div>');
+    r1Line.visible=cur.r1;$('r1-l').style.display=cur.r1?'block':'none';$('tgR1').checked=cur.r1;   // R = 1 starts hidden
     setIgnition();
     setYear(cur.year);
     window.addEventListener('resize',onResize);
     stage.addEventListener('pointermove',onMove);stage.addEventListener('pointerleave',function(){$('tip').style.display='none'});
-    document.getElementById('reset').addEventListener('click',function(){var g=D.meta.grid,cx=g.nx/2,cz=g.ny/2;camera.position.set(cx+90,110,cz+110);camera.zoom=1.4;camera.updateProjectionMatrix();controls.target.set(cx,H*.4,cz);controls.update()});
+    $('reset').addEventListener('click',setView);
     var mq=window.matchMedia('(prefers-color-scheme:dark)');if(mq.addEventListener)mq.addEventListener('change',recolorScene);
     recolorScene();animate();
   }
-  function recolorScene(){var d=dark();if(gridGroup){gridGroup.children.forEach(function(o){o.material.color.set(d?0x4a5560:0x9aa3ae)})}if(r1Line)r1Line.material.color.set(d?0xe6eaf0:0x1f2a37)}
+  function recolorScene(){var d=dark();if(gridGroup){gridGroup.children.forEach(function(o){o.material.color.set(d?0x4a5560:0x9aa3ae)})}}
   function buildBase(){
     if(gridGroup)scene.remove(gridGroup);
     var g=D.meta.grid;gridGroup=new THREE.Group();
@@ -143,11 +152,31 @@ var markers=[];
   }
   function rect(y,mat){var g=D.meta.grid,p=[0,y,0,g.nx,y,0,g.nx,y,g.ny,0,y,g.ny,0,y,0];var geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(p,3));var l=new THREE.Line(geo,mat);l.computeLineDistances();return l}
   function buildLines(){
-    if(nfLine)scene.remove(nfLine);if(r1Line)scene.remove(r1Line);
-    var m=D.meta;
-    nfLine=rect(m.noise_floor_plane_z*H,new THREE.LineDashedMaterial({color:0xD9480F,dashSize:4,gapSize:3}));
-    r1Line=rect(m.r1_plane_z*H,new THREE.LineDashedMaterial({color:0x1f2a37,dashSize:4,gapSize:3}));
+    if(nfLine){scene.remove(nfLine);nfLine.geometry.dispose();nfLine.material.dispose()}
+    if(r1Line){scene.remove(r1Line);r1Line.geometry.dispose();r1Line.material.dispose()}
+    var m=D.meta,g=m.grid;
+    // retention threshold: the whole region of space above the threshold is a 12% opaque red volume
+    var fy=m.noise_floor_plane_z*H;
+    var top=Math.max(m.r1_plane_z*H,Math.max.apply(null,D.cells.map(function(c){return c.sr_plot*H})))+2;
+    nfLine=new THREE.Mesh(
+      new THREE.BoxGeometry(g.nx,top-fy,g.ny),
+      new THREE.MeshBasicMaterial({color:0xE03131,transparent:true,opacity:.12,depthWrite:false})
+    );
+    nfLine.position.set(g.nx/2,fy+(top-fy)/2,g.ny/2);
+    nfLine.renderOrder=3;
+    // R = 1 (no change): a gray plane at that height
+    r1Line=new THREE.Mesh(
+      new THREE.PlaneGeometry(g.nx,g.ny),
+      new THREE.MeshBasicMaterial({color:0x8a8f98,transparent:true,opacity:.3,side:THREE.DoubleSide,depthWrite:false})
+    );
+    r1Line.rotation.x=-Math.PI/2;
+    r1Line.position.set(g.nx/2,m.r1_plane_z*H,g.ny/2);
+    r1Line.renderOrder=2;
     scene.add(nfLine);scene.add(r1Line);
+  }
+  function applyNf(){
+    nfLine.visible=cur.nf;
+    $('nf-l').style.display=cur.nf?'block':'none';
   }
   function buildSlider(){
     var s=D.meta.slider,el=$('yr'),tk=$('ticks');
@@ -155,82 +184,75 @@ var markers=[];
     tk.innerHTML=s.map(function(x){return '<span>'+x.year+'</span>'}).join('');
     el.oninput=function(){setYear(s[+el.value].year)};
   }
-  
+
   function buildPanel(){
-    // column width slider
     $('fire').value=cur.fire;
     $('fire').addEventListener('change',function(e){switchFire(e.target.value)});
-    $('ramp').style.background='linear-gradient(90deg,'+STOPS_CSS[cur.pal]+')'
-    var wi=$('cw');wi.value=cur.w;$('cwv').textContent=cur.w.toFixed(2)+'×';
-    wi.addEventListener('input',function(){cur.w=+wi.value;$('cwv').textContent=cur.w.toFixed(2)+'×';rebuild()});
-  
-    //fire toggle
-    $('fire').addEventListener('change',function(e){switchFire(e.target.value)});
-  
-    // color palette toggle
-    ['green','heat'].forEach(function(k){
-      $('pal-'+k).addEventListener('change',function(e){
-        if(!e.target.checked)return;
-        cur.pal=k;
-        $('ramp').style.background='linear-gradient(90deg,'+STOPS_CSS[cur.pal]+')';
-        rebuild();
-      });
-    });
-  
-    // severity encoding toggle (separate loop, not inside the one above)
-    ['alpha','wire','density'].forEach(function(k){
-      $('enc-'+k).addEventListener('change',function(e){
-        if(!e.target.checked)return;
-        cur.enc=k;
-        [1,2,3].forEach(function(t){$('sevtxt'+t).textContent=LEG[k][t-1]});
-        rebuild();
-      });
-    });
-  
+    $('ramp').style.background='linear-gradient(90deg,'+STOPS_CSS[cur.pal]+')';
+
     // severity checkboxes
-    [1,2,3].forEach(function(t){$('sev'+t).addEventListener('change',function(e){cur.sev[t]=e.target.checked;rebuild()})});
-  
-    // reference line toggles
-    $('tgNf').addEventListener('change',function(e){cur.nf=e.target.checked;nfLine.visible=cur.nf;$('nf-l').style.display=cur.nf?'block':'none'});
+    [1,2,3].forEach(function(t){
+      $('sev'+t).addEventListener('change',function(e){cur.sev[t]=e.target.checked;rebuild()});
+      if($('sevtxt'+t))$('sevtxt'+t).textContent=LEG[t-1];
+    });
+    // hide the encoding choices if they are still in index.html (mesh + wireframe is now the fixed encoding)
+    ['enc-alpha','enc-wire','enc-density'].forEach(function(id){
+      var el=$(id);if(el){var l=el.closest('label')||el;l.style.display='none'}
+    });
+
+    // reference toggles
+    $('tgNf').addEventListener('change',function(e){cur.nf=e.target.checked;applyNf()});
     $('tgR1').addEventListener('change',function(e){cur.r1=e.target.checked;r1Line.visible=cur.r1;$('r1-l').style.display=cur.r1?'block':'none'});
-  
+
+    // new toggles (added here so index.html needs no edit)
+    if(!$('tgBelow')){
+      var sevHost=$('sev3').closest('label')||$('sev3').parentNode;   // directly under the Low severity checkbox
+      var lb=document.createElement('label');lb.className=sevHost.className;
+      lb.innerHTML='<input type="checkbox" id="tgBelow"> Only cells below the retention threshold';
+      sevHost.parentNode.insertBefore(lb,sevHost.nextSibling);
+    }
+    $('tgBelow').addEventListener('change',function(e){cur.below=e.target.checked;rebuild();buildMarkers()});
+
     // legend numbers under the color ramp
     var m=D.meta;
     $('rampMin').textContent=m.ndvi_ramp[0].toFixed(1);
     $('rampMax').textContent=m.ndvi_ramp[1].toFixed(1);
     $('rampMid').textContent=((m.ndvi_ramp[0]+m.ndvi_ramp[1])/2).toFixed(1);
   }
-  
+
   var axis=[];
-    function buildAxis(){//builds the axes and adds the lat and long labels
-      axis.forEach(function(a){a.el.remove()});axis=[];
-      var g=D.meta.grid,NLON=4,NLAT=4;   // how many labels on each axis
-      function add(txt,v,cls){var el=document.createElement('div');el.className='lbl ax '+cls;el.textContent=txt;stage.appendChild(el);axis.push({el:el,v:v})}
-      for(var i=0;i<NLON;i++){
-        var x=(.06+.88*i/(NLON-1))*g.nx,L=g.lon0+(x-.5)/120;
-        add(Math.abs(L).toFixed(2)+'°W',new THREE.Vector3(x,0,g.ny),'ax-x');
-      }
-      for(var j=0;j<NLAT;j++){
-        var z=(.06+.88*j/(NLAT-1))*g.ny,A=g.lat0+(g.ny-z-.5)/120;
-        add(A.toFixed(2)+'°N',new THREE.Vector3(g.nx,0,z),'ax-z');
-      }
+  function buildAxis(){//builds the axes and adds the lat and long labels
+    axis.forEach(function(a){a.el.remove()});axis=[];
+    var g=D.meta.grid,NLON=4,NLAT=4;   // how many labels on each axis
+    function add(txt,v,cls){var el=document.createElement('div');el.className='lbl ax '+cls;el.textContent=txt;stage.appendChild(el);axis.push({el:el,v:v});return el}
+    // axis titles, attached to the plot next to the coordinate labels
+    // placed in world units just outside the tick labels, so they move, rotate and zoom with the plot (text stays horizontal like the other labels)
+    add('Longitude (°W)',new THREE.Vector3(g.nx/2,0,g.ny+g.ny*.14),'ax-x').style.fontWeight='700';
+    add('Latitude (°N)',new THREE.Vector3(g.nx+g.nx*.17,0,g.ny/2),'ax-z').style.fontWeight='700';
+    for(var i=0;i<NLON;i++){
+      var x=(.06+.88*i/(NLON-1))*g.nx,L=g.lon0+(x-.5)/120;
+      add(Math.abs(L).toFixed(2)+'°W',new THREE.Vector3(x,0,g.ny),'ax-x');
     }
-
-
-    function buildMarkers(){
-      markers.forEach(function(o){o.el.remove()});markers=[];
-      if(!STUDY)return;
-      var set=(STUDY_CELLS[cur.fire]||{})[cur.year];if(!set)return;
-      Object.keys(set).forEach(function(k){
-        var ix=set[k][0],iy=set[k][1];
-        var c=D.cells.filter(function(c){return c.year===cur.year&&c.ix===ix&&c.iy===iy})[0];
-        if(!c)return;
-        var hh=Math.max(.15,c.sr_plot*H);                       // top of that cell's bar
-        var el=document.createElement('div');el.className='lbl mk';el.textContent=k;stage.appendChild(el);
-        markers.push({el:el,v:new THREE.Vector3(ix+.5,hh+3,(D.meta.grid.ny-1-iy)+.5)});
-      });
+    for(var j=0;j<NLAT;j++){
+      var z=(.06+.88*j/(NLAT-1))*g.ny,A=g.lat0+(g.ny-z-.5)/120;
+      add(A.toFixed(2)+'°N',new THREE.Vector3(g.nx,0,z),'ax-z');
     }
-  
+  }
+
+  function buildMarkers(){
+    markers.forEach(function(o){o.el.remove()});markers=[];
+    if(!STUDY)return;
+    var set=(STUDY_CELLS[cur.fire]||{})[cur.year];if(!set)return;
+    Object.keys(set).forEach(function(k){
+      var ix=set[k][0],iy=set[k][1];
+      var c=D.cells.filter(function(c){return c.year===cur.year&&c.ix===ix&&c.iy===iy})[0];
+      if(!c)return;
+      var hh=Math.max(.15,c.sr_plot*H);                       // top of that cell's bar
+      var el=document.createElement('div');el.className='lbl mk';el.textContent=k;stage.appendChild(el);
+      markers.push({el:el,v:new THREE.Vector3(ix+.5,hh+3,(D.meta.grid.ny-1-iy)+.5)});
+    });
+  }
+
   function setYear(y){
     cur.year=y;var s=D.meta.slider.filter(function(x){return x.year===y})[0];
     $('yrLabel').textContent=y+' · '+s.years_since_fire+' yr after fire';
@@ -240,39 +262,36 @@ var markers=[];
     if(!s.has_data){nd.style.display='flex';nd.textContent=y+': '+(s.note||'no data')+'. '+FIRES[cur.fire].name+' has no usable summer GEDI data this year, so no columns are drawn.'}else nd.style.display='none';
     rebuild();stats();buildMarkers();
   }
-  
+
   //change the fire using the toggle
   function switchFire(key){
     loadData(key).then(function(d){
       D=d;cur.fire=key;
-      var g=D.meta.grid,cx=g.nx/2,cz=g.ny/2;
       buildBase();buildLines();buildSlider();
-      nfLine.visible=cur.nf;r1Line.visible=cur.r1;recolorScene();
-      $('nf-l').textContent='noise floor (R = '+(1-D.meta.rh95_floor).toFixed(2)+')';
+      applyNf();r1Line.visible=cur.r1;recolorScene();
+      $('nf-t').textContent='retention threshold (R = '+(1-D.meta.rh95_floor).toFixed(2)+')';
       onResize();
-      camera.position.set(cx+90,110,cz+110);camera.zoom=1.4;camera.updateProjectionMatrix();
-      controls.target.set(cx,H*.4,cz);controls.update();
+      setView();
       setIgnition();
       setYear(D.meta.slider.filter(function(s){return s.has_data})[0].year);
     });
   }
-  
+
   function rebuild(){
     meshes.forEach(function(m){scene.remove(m);m.geometry.dispose();m.material.dispose()});meshes=[];cellsByMesh=[];
     extras.forEach(function(o){scene.remove(o);o.geometry.dispose();o.material.dispose()});extras=[];
     var m=D.meta,rp=m.ndvi_ramp;
     [1,2,3].forEach(function(t){
       if(!cur.sev[t])return;
-      var cs=D.cells.filter(function(c){return c.year===cur.year&&c.tier===t});
+      var cs=D.cells.filter(function(c){
+        return c.year===cur.year&&c.tier===t&&(!cur.below||c.struct_beyond);
+      });
       if(!cs.length)return;
-      var st=ENC[cur.enc][t];
-      var clean=!!st.clean;   // clean outline (+ rings) instead of a three.js wireframe
-      var geo=new THREE.BoxGeometry(1,1,1,st.n,st.n,st.n);geo.translate(0,.5,0);
+      var st=ENC[t],clean=!!st.clean;
+      var geo=new THREE.BoxGeometry(1,1,1);geo.translate(0,.5,0);
       var mat=clean
         ? new THREE.MeshBasicMaterial({colorWrite:!!st.fill,transparent:!!st.fill,opacity:st.fill||1,polygonOffset:true,polygonOffsetFactor:1,polygonOffsetUnits:1})
-        : st.wire
-          ? new THREE.MeshBasicMaterial({wireframe:true,transparent:st.op<1,opacity:st.op})
-          : new THREE.MeshLambertMaterial({transparent:st.op<1,opacity:st.op,depthWrite:st.op===1});
+        : new THREE.MeshLambertMaterial();
       var im=new THREE.InstancedMesh(geo,mat,cs.length),dm=new THREE.Object3D();
       cs.forEach(function(c,i){
         var hh=Math.max(.15,c.sr_plot*H);
@@ -282,34 +301,35 @@ var markers=[];
       im.instanceMatrix.needsUpdate=true;if(im.instanceColor)im.instanceColor.needsUpdate=true;
       im.renderOrder=st.wire?1:0;
       scene.add(im);meshes.push(im);cellsByMesh.push(cs);
-      if(clean){var L=edgeLines(cs,m,rp,st.op,st.rings||0,st.cols||0);scene.add(L);extras.push(L);}
+      if(clean){var L=edgeLines(cs,m,rp,st.op,st.rings||0,st.cols||0,st.top||0);scene.add(L);extras.push(L);}
     });
+    if(nfLine)applyNf();
   }
-  
+
   function stats(){
     var s=D.meta.summary&&D.meta.summary[cur.year];var el=$('stats');
     if(!s){el.innerHTML='<span class="stat">No usable data this year.</span>';return}
-    
+
     var cs=D.cells.filter(function(c){return c.year===cur.year});
     var nb=cs.filter(function(c){return c.struct_beyond}).length;
     var pct=cs.length?Math.round(100*nb/cs.length):0;
-  
+
     function share(t){
       var a=cs.filter(function(c){return c.tier===t});
       var b=a.filter(function(c){return c.struct_beyond}).length;
       return a.length?Math.round(100*b/a.length)+'%':'–';
     }
-  
+
     el.innerHTML='<div class="stat"><b>'+s.burned_cells+'</b> burned cells · <b>'+s.reference_cells+'</b> reference cells</div>'+
     '<div class="stat">Median structural ratio (burned): <b>'+(+s.median_sr||0).toFixed(2)+'</b></div>'+
     '<div class="stat">Median NDVI ratio (burned): <b>'+(+s.median_nr||0).toFixed(2)+'</b></div>'+
-    '<div class="stat">Noise floor: <b>'+(1-D.meta.rh95_floor).toFixed(2)+'</b> (structure ratio below this is beyond GEDI sampling noise)</div>'+
-    '<div class="stat"><b>'+pct+'%</b> of burned cells ('+nb+' of '+cs.length+') show real structural loss</div>'+
-    '<div class="stat">By severity: high <b>'+share(1)+'</b> · moderate <b>'+share(2)+'</b> · low <b>'+share(3)+'</b></div>';
+    '<div class="stat">Retention threshold: <b>'+(1-D.meta.rh95_floor).toFixed(2)+'</b></div>'+
+    '<div class="stat"><b>'+pct+'%</b> of burned cells ('+nb+' of '+cs.length+') fall below the retention threshold (R = '+(1-D.meta.rh95_floor).toFixed(2)+').</div>'+
+    '<div class="stat">Share of cells below the retention threshold: high severity <b>'+share(1)+'</b> · moderate <b>'+share(2)+'</b> · low <b>'+share(3)+'</b></div>';
   }
-  
+
   function cellKm(lat){var h=111.2/120,w=h*Math.cos(lat*Math.PI/180);return [w,h,w*h]} //this is an approximation
-  
+
   function onMove(e){
     if(!meshes.length)return;
     var r=renderer.domElement.getBoundingClientRect();
@@ -317,21 +337,16 @@ var markers=[];
     raycaster.setFromCamera(mouse,camera);
     var hit=raycaster.intersectObjects(meshes,false)[0],tip=$('tip');
     if(!hit||hit.instanceId==null){tip.style.display='none';return}
-    var c=cellsByMesh[meshes.indexOf(hit.object)][hit.instanceId];
-    tip.innerHTML='<b>'+c.sev+' severity</b><br>Structural ratio: '+c.sr.toFixed(2)+(c.clipped?' (clipped in plot)':'')+(c.struct_beyond?' · beyond floor':' · inside floor')+'<br>NDVI ratio: '+c.nr.toFixed(2);
-    tip.style.display='block';var sr=stage.getBoundingClientRect();
-    tip.style.left=Math.min(e.clientX-sr.left+14,sr.width-240)+'px';tip.style.top=Math.max(4,e.clientY-sr.top+14)+'px';
-    
-    //for the lat/long labels
     var c=cellsByMesh[meshes.indexOf(hit.object)][hit.instanceId],k=cellKm(c.lat);
-    tip.innerHTML='<b>'+c.sev+' severity</b><br>Structural ratio: '+c.sr.toFixed(2)+(c.clipped?' (clipped in plot)':'')+(c.struct_beyond?' · beyond floor':' · inside floor')+'<br>NDVI ratio: '+c.nr.toFixed(2)
+    var floorTxt=STUDY?'':(c.struct_beyond?' · beyond threshold':' · inside threshold');   // hidden in study mode
+    tip.innerHTML='<b>'+c.sev+' severity</b><br>Structural ratio: '+c.sr.toFixed(2)+(c.clipped?' (clipped in plot)':'')+floorTxt+'<br>NDVI ratio: '+c.nr.toFixed(2)
       +'<br> Cell Center: '+Math.abs(c.lat).toFixed(3)+'°N, '+Math.abs(c.lon).toFixed(3)+'°W'
       +'<br>Cell spans '+k[0].toFixed(2)+' × '+k[1].toFixed(2)+' km ('+k[2].toFixed(2)+' km²)';
+    tip.style.display='block';var sr=stage.getBoundingClientRect();
+    tip.style.left=Math.min(e.clientX-sr.left+14,sr.width-240)+'px';tip.style.top=Math.max(4,e.clientY-sr.top+14)+'px';
   }
   function proj(v){var p=v.clone().project(camera);var w=stage.clientWidth,h=stage.clientHeight;return [(p.x*.5+.5)*w,(-p.y*.5+.5)*h]}
   function placeLabels(){
-    var g=D.meta.grid,a=proj(new THREE.Vector3(g.nx,D.meta.noise_floor_plane_z*H,0)),b=proj(new THREE.Vector3(g.nx,D.meta.r1_plane_z*H,0));
-    var n=$('nf-l'),r=$('r1-l');n.style.left=a[0]+'px';n.style.top=a[1]+'px';r.style.left=b[0]+'px';r.style.top=b[1]+'px';
     markers.forEach(function(a){var p=proj(a.v);a.el.style.left=p[0]+'px';a.el.style.top=p[1]+'px'});
     axis.forEach(function(a){var p=proj(a.v);a.el.style.left=p[0]+'px';a.el.style.top=p[1]+'px'});
   }
@@ -340,4 +355,4 @@ var markers=[];
     camera.left=-w/h*span*.6;camera.right=w/h*span*.6;camera.top=span*.6;camera.bottom=-span*.6;camera.updateProjectionMatrix();renderer.setSize(w,h);
   }
   function animate(){requestAnimationFrame(animate);controls.update();renderer.render(scene,camera);placeLabels()}
-  })();
+})();
