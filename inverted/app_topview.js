@@ -56,8 +56,8 @@
     return R[R.length-1][1].clone();
   }
 
-  // bar height = structural loss = 1 - structural ratio (a fully recovered cell is flat; growth is drawn flat too)
-  function hOf(c){return Math.max(.15,Math.min(1,Math.max(0,1-c.sr))*H)}
+  // bar height = structural loss = 1 - structural ratio (a fully recovered cell, or one that gained structure, is a thin flat tile)
+  function hOf(c){return Math.max(1,Math.min(1,Math.max(0,1-c.sr))*H)}   // minimum 1 unit: a cell with no loss is a thin flat tile, so it never looks like missing data
   function thrLoss(){return 1-D.meta.noise_floor_plane_z}      // loss at the threshold (0.38 for Dixie)
   function T(){
     var v=D?thrLoss().toFixed(2):'';
@@ -140,6 +140,7 @@
     stage.insertAdjacentHTML('beforeend',
       '<div id="key" style="'+box+'right:8px;bottom:8px">'+
         '<div id="nf-l"><span style="display:inline-block;width:11px;height:11px;margin-right:6px;vertical-align:-1px;background:rgba(224,49,49,.35);border:1px solid #E03131"></span><span id="nf-t">retention threshold (R = '+(1-m.rh95_floor).toFixed(2)+')</span></div>'+
+        '<div id="flat-l"><span style="display:inline-block;width:11px;height:3px;margin-right:6px;vertical-align:3px;background:#8FD16A;border:1px solid #0B5A32"></span>flat tile = no structural loss</div>'+
       '</div>'+
       '<div id="tip"></div><div id="nodata"></div>');
     applyText();
@@ -167,11 +168,11 @@
   function buildLines(){
     if(nfLine){scene.remove(nfLine);nfLine.geometry.dispose();nfLine.material.dispose()}
     var m=D.meta,g=m.grid;
-    // noise zone: a 12% opaque red slab at the base, from the ground up to the loss threshold
+    // noise zone: a 30% opaque red slab at the base, from the ground up to the loss threshold
     var top=thrLoss()*H;
     nfLine=new THREE.Mesh(
       new THREE.BoxGeometry(g.nx,top,g.ny),
-      new THREE.MeshBasicMaterial({color:0xE03131,transparent:true,opacity:.12,depthWrite:false})
+      new THREE.MeshBasicMaterial({color:0xE03131,transparent:true,opacity:.3,depthWrite:false})
     );
     nfLine.position.set(g.nx/2,top/2,g.ny/2);
     nfLine.renderOrder=3;
@@ -179,7 +180,6 @@
   }
   function applyNf(){
     nfLine.visible=cur.nf;
-    extras.forEach(function(o){if(o.userData.cap)o.visible=cur.nf});
     $('nf-l').style.display=cur.nf?'block':'none';
   }
   function buildSlider(){
@@ -282,7 +282,7 @@
   function rebuild(){
     meshes.forEach(function(m){scene.remove(m);m.geometry.dispose();m.material.dispose()});meshes=[];cellsByMesh=[];
     extras.forEach(function(o){scene.remove(o);o.geometry.dispose();o.material.dispose()});extras=[];
-    var m=D.meta,rp=m.ndvi_ramp,caps=[];
+    var m=D.meta,rp=m.ndvi_ramp;
     [1,2,3].forEach(function(t){
       if(!cur.sev[t])return;
       var cs=D.cells.filter(function(c){
@@ -303,17 +303,8 @@
       im.instanceMatrix.needsUpdate=true;if(im.instanceColor)im.instanceColor.needsUpdate=true;
       im.renderOrder=st.wire?1:0;
       scene.add(im);meshes.push(im);cellsByMesh.push(cs);
-      cs.forEach(function(c){if(c.struct_beyond)caps.push([c.ix+.5,(m.grid.ny-1-c.iy)+.5,hOf(c)])});
       if(clean){var L=edgeLines(cs,m,rp,st.op,st.rings||0,st.cols||0,st.top||0);scene.add(L);extras.push(L);}
     });
-    // red cap on the top of every column that is beyond the threshold (real loss)
-    if(caps.length){
-      var cg=new THREE.BoxGeometry(1,1,1);cg.translate(0,.5,0);
-      var cm=new THREE.InstancedMesh(cg,new THREE.MeshBasicMaterial({color:0xC92A2A}),caps.length),o=new THREE.Object3D();
-      caps.forEach(function(v,i){var t=Math.min(1,v[2]);o.position.set(v[0],v[2]-t,v[1]);o.scale.set(cur.w*1.04,t,cur.w*1.04);o.updateMatrix();cm.setMatrixAt(i,o.matrix)});
-      cm.instanceMatrix.needsUpdate=true;cm.renderOrder=4;cm.userData.cap=true;
-      scene.add(cm);extras.push(cm);
-    }
     if(nfLine)applyNf();
   }
 
