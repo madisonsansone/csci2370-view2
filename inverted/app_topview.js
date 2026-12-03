@@ -176,12 +176,22 @@
     );
     // faint outline along the edges of the zone, so the threshold height is easy to see
     nfLine.add(new THREE.LineSegments(new THREE.EdgesGeometry(nfLine.geometry),new THREE.LineBasicMaterial({color:0xE8222A,transparent:true,opacity:.4})));
+    // lid: a brighter sheet at the threshold height, with a faint grid, so the ceiling of the zone is easy to see
+    var lid=new THREE.Mesh(new THREE.PlaneGeometry(g.nx,g.ny),new THREE.MeshBasicMaterial({color:0xE8222A,transparent:true,opacity:.3,side:THREE.DoubleSide,depthWrite:false}));
+    lid.rotation.x=-Math.PI/2;lid.position.y=top/2;
+    nfLine.add(lid);
+    var gp=[],gs=10,gy=top/2;
+    for(var x=0;x<=g.nx;x+=gs){gp.push(x-g.nx/2,gy,-g.ny/2,x-g.nx/2,gy,g.ny/2)}
+    for(var z=0;z<=g.ny;z+=gs){gp.push(-g.nx/2,gy,z-g.ny/2,g.nx/2,gy,z-g.ny/2)}
+    var ggeo=new THREE.BufferGeometry();ggeo.setAttribute('position',new THREE.Float32BufferAttribute(gp,3));
+    nfLine.add(new THREE.LineSegments(ggeo,new THREE.LineBasicMaterial({color:0xE8222A,transparent:true,opacity:.35})));
     nfLine.position.set(g.nx/2,top/2,g.ny/2);
     nfLine.renderOrder=3;
     scene.add(nfLine);
   }
   function applyNf(){
     nfLine.visible=cur.nf;
+    extras.forEach(function(o){if(o.userData.ring)o.visible=cur.nf});
     $('nf-l').style.display=cur.nf?'block':'none';
   }
   function buildSlider(){
@@ -284,7 +294,7 @@
   function rebuild(){
     meshes.forEach(function(m){scene.remove(m);m.geometry.dispose();m.material.dispose()});meshes=[];cellsByMesh=[];
     extras.forEach(function(o){scene.remove(o);o.geometry.dispose();o.material.dispose()});extras=[];
-    var m=D.meta,rp=m.ndvi_ramp;
+    var m=D.meta,rp=m.ndvi_ramp,thrY=thrLoss()*H,rings=[];
     [1,2,3].forEach(function(t){
       if(!cur.sev[t])return;
       var cs=D.cells.filter(function(c){
@@ -305,8 +315,18 @@
       im.instanceMatrix.needsUpdate=true;if(im.instanceColor)im.instanceColor.needsUpdate=true;
       im.renderOrder=st.wire?1:0;
       scene.add(im);meshes.push(im);cellsByMesh.push(cs);
+      cs.forEach(function(c){if(hOf(c)>thrY)rings.push([c.ix+.5,(m.grid.ny-1-c.iy)+.5])});
       if(clean){var L=edgeLines(cs,m,rp,st.op,st.rings||0,st.cols||0,st.top||0);scene.add(L);extras.push(L);}
     });
+    // a thin red ring around every column at exactly the threshold height (only columns that rise above the zone get one)
+    if(rings.length){
+      var rp2=[],hw=cur.w*1.03/2;
+      rings.forEach(function(r){var x0=r[0]-hw,x1=r[0]+hw,z0=r[1]-hw,z1=r[1]+hw,y=thrY;
+        rp2.push(x0,y,z0,x1,y,z0, x1,y,z0,x1,y,z1, x1,y,z1,x0,y,z1, x0,y,z1,x0,y,z0)});
+      var rg=new THREE.BufferGeometry();rg.setAttribute('position',new THREE.Float32BufferAttribute(rp2,3));
+      var rl=new THREE.LineSegments(rg,new THREE.LineBasicMaterial({color:0xE8222A}));
+      rl.userData.ring=true;rl.renderOrder=5;scene.add(rl);extras.push(rl);
+    }
     if(nfLine)applyNf();
   }
 
