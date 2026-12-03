@@ -6,7 +6,7 @@
 <title>2D baseline</title>
 <style>
 :root{--bg:#fff;--panel:#F6F7F9;--ink:#1F2A37;--mut:#6B7685;--line:#C9CED6;--stage:#ECEFF2;--red:#E8222A}
-@media (prefers-color-scheme:dark){:root{--bg:#14181D;--panel:#1B2128;--ink:#E6EAF0;--mut:#9AA6B4;--line:#323B46;--stage:#1F252C}}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#14181D;--panel:#1B2128;--ink:#E6EAF0;--mut:#9AA6B4;--line:#323B46;--stage:#1F252C}}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font:400 14px/1.4 Inter,system-ui,sans-serif}
 .wrap{max-width:1280px;margin:0 auto;padding:16px}
@@ -48,12 +48,13 @@ canvas{display:block;width:100%;background:var(--stage);border:1px solid var(--l
 var QS=new URLSearchParams(location.search);
 var FIRES={dixie:{name:'Dixie Fire',ign:'July 14, 2021'},north:{name:'North Complex Fire',ign:'August 17, 2020'}};
 var FIRE=FIRES[QS.get('fire')]?QS.get('fire'):'dixie';            // ?fire=north
-var STUDY=QS.has('study');                                         // ?study: 2022 + 2025 only, no stats text, cells A/B/C marked
+var STUDY=QS.has('study');
+if(STUDY)document.documentElement.setAttribute('data-theme','light');   // study mode: always light, so colours are the same for every participant                                         // ?study: 2022 + 2025 only, no stats text, cells A/B/C marked
 var FILE='data/cells_'+FIRE+'.json';                               // change the folder here if your data lives elsewhere
 var STUDY_YEARS=[2022,2025];
 var STUDY_CELLS={                                                 // [ix,iy] of the cells marked A, B and C in 2025
   dixie:{2025:{A:[60,54],B:[126,11],C:[5,48]}},
-  north:{2025:{A:[35,22],B:[42,35],C:[56,32]}}
+  north:{2025:{A:[35,22],B:[16,34],C:[56,32]}}
 };
 document.title='2D baseline: '+FIRES[FIRE].name;
 document.getElementById('h1').textContent=FIRES[FIRE].name+': 2D map baseline';
@@ -240,7 +241,7 @@ function go(D){
       if(!prev||prev.year!==p.year||prev.idx!==i){hover={year:p.year,idx:i};redrawYear(p.year)}
       var c=p.cells[i],k=111.2/120,w=k*Math.cos(c.lat*Math.PI/180);
       var zoneTxt=STUDY?'':(above(c)?' · above the noise zone':' · inside the noise zone');   // hidden in study mode, same as the 3D view
-      tip.innerHTML='<b>'+c.sev+' severity</b> · '+p.year+'<br>Structural loss (GEDI): '+c.loss.toFixed(2)+' (ratio '+c.sr.toFixed(2)+')'+zoneTxt+'<br>Greenness ratio (NDVI): '+c.nr.toFixed(2)+'<br>Cell center: '+Math.abs(c.lat).toFixed(3)+'°N, '+Math.abs(c.lon).toFixed(3)+'°W<br>Cell spans '+w.toFixed(2)+' × '+k.toFixed(2)+' km ('+(w*k).toFixed(2)+' km²)';
+      tip.innerHTML='<b>'+(c.sev==='very low'?'low':c.sev)+' severity</b> · '+p.year+'<br>Structural loss (GEDI): '+c.loss.toFixed(2)+' (ratio '+c.sr.toFixed(2)+')'+zoneTxt+'<br>Greenness ratio (NDVI): '+c.nr.toFixed(2)+'<br>Cell center: '+Math.abs(c.lat).toFixed(3)+'°N, '+Math.abs(c.lon).toFixed(3)+'°W<br>Cell spans '+w.toFixed(2)+' × '+k.toFixed(2)+' km ('+(w*k).toFixed(2)+' km²)';
       tip.style.display='block';tip.style.left=Math.min(e.clientX+14,window.innerWidth-260)+'px';tip.style.top=Math.max(4,e.clientY+14)+'px';
     });
     p.cv.addEventListener('pointerleave',function(){if(hover){var y=hover.year;hover=null;redrawYear(y)}tip.style.display='none'});
