@@ -159,7 +159,7 @@
     var mq=window.matchMedia('(prefers-color-scheme:dark)');if(mq.addEventListener)mq.addEventListener('change',recolorScene);
     recolorScene();animate();
   }
-  function recolorScene(){var d=dark();if(gridGroup){gridGroup.children.forEach(function(o){o.material.color.set(d?0x4a5560:0x9aa3ae)})}}
+  function recolorScene(){var d=dark();if(typeof styleMarks==='function')styleMarks();if(gridGroup){gridGroup.children.forEach(function(o){o.material.color.set(d?0x4a5560:0x9aa3ae)})}}
   function buildBase(){
     if(gridGroup)scene.remove(gridGroup);
     var g=D.meta.grid;gridGroup=new THREE.Group();
@@ -261,18 +261,32 @@
     }
   }
 
+  var markGroup=null,markMats=[];
+  function markInk(){return dark()?0xffffff:0x111111}
   function buildMarkers(){
     markers.forEach(function(o){o.el.remove()});markers=[];
+    if(markGroup){scene.remove(markGroup);markGroup.traverse(function(o){if(o.geometry)o.geometry.dispose()});markGroup=null}markMats=[];
     if(!STUDY)return;
     var set=(STUDY_CELLS[cur.fire]||{})[cur.year];if(!set)return;
+    markGroup=new THREE.Group();
     Object.keys(set).forEach(function(k){
       var ix=set[k][0],iy=set[k][1];
       var c=D.cells.filter(function(c){return c.year===cur.year&&c.ix===ix&&c.iy===iy})[0];
       if(!c)return;
-      var hh=hOf(c);                                          // top of that cell's bar
+      var hh=hOf(c),x=ix+.5,z=(D.meta.grid.ny-1-iy)+.5,r=1.1,top=hh+0.3;       // x,z = cell centre; top = just above that column
+      function sq(y){return [x-r,y,z-r, x+r,y,z-r, x+r,y,z-r, x+r,y,z+r, x+r,y,z+r, x-r,y,z+r, x-r,y,z+r, x-r,y,z-r]}
+      var pts=sq(.15).concat(sq(top)).concat([x,.15,z, x,top+7,z]);                // outline at the base, outline on the column top, and a pole joining them
+      var g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pts,3));
+      var m=new THREE.LineBasicMaterial({color:markInk(),depthTest:false,transparent:true});markMats.push(m);
+      var ln=new THREE.LineSegments(g,m);ln.renderOrder=20;markGroup.add(ln);
       var el=document.createElement('div');el.className='lbl mk';el.textContent=k;stage.appendChild(el);
-      markers.push({el:el,v:new THREE.Vector3(ix+.5,hh+3,(D.meta.grid.ny-1-iy)+.5)});
+      markers.push({el:el,v:new THREE.Vector3(x,top+9,z)});
     });
+    scene.add(markGroup);styleMarks();
+  }
+  function styleMarks(){                                       // letter in a solid badge so it reads on any colour, theme-aware
+    var d=dark();markMats.forEach(function(m){m.color.set(markInk())});
+    markers.forEach(function(o){var s=o.el.style;s.background=d?'#fff':'#111';s.color=d?'#111':'#fff';s.border='2px solid '+(d?'#111':'#fff');s.borderRadius='50%';s.width='22px';s.height='22px';s.lineHeight='18px';s.textAlign='center';s.fontWeight='700';s.fontSize='13px';s.padding='0';s.transform='translate(-50%,-100%)';s.zIndex='5';s.pointerEvents='none'});
   }
 
   function setYear(y){
