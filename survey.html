@@ -81,8 +81,8 @@ var ORDERS={                         // [view, fire] for round 1 and round 2; ev
   4:[['2d','north'],['3d','dixie']]
 };
 var KEY={                            // answer key, checked from the data (see the Protocol and Answer Key doc)
-  dixie:{q1:'many',q2:{a:'partly',b:'partly'},q5:'moderate',q6:{A:'real',B:'noise'},thr:0.383,maxloss:0.902},
-  north:{q1:'many',q2:{a:'mostly',b:'partly'},q5:'high',q6:{A:'real',B:'noise'},thr:0.44,maxloss:0.897}
+  dixie:{q1:'many',q2:{a:'partly',b:'partly'},q5:{A:'real',B:'noise'},thr:0.383,maxloss:0.902},
+  north:{q1:'many',q2:{a:'mostly',b:'partly'},q5:{A:'real',B:'noise'},thr:0.44,maxloss:0.897}
 };
 var QS=new URLSearchParams(location.search);
 var ORDER=ORDERS[QS.get('order')]?+QS.get('order'):null;
@@ -105,9 +105,7 @@ var QUESTIONS=[
    {k:'b',text:'Part B. How has structure recovered?',opts:[['mostly','Mostly: most cells have low structural loss (below 0.1)'],['partly','Partly: most cells have medium structural loss (0.1 to 0.8)'],['barely','Barely: most cells have high structural loss (0.8 or higher)']]}]},
  {id:'q3',type:'numbers',text:'Look at 2025. Find one cell that is dark green (greenness ratio 0.8 or higher) but above the noise zone. Hover over it and write the two numbers you see. If you cannot find one, tick “none”.'},
  {id:'q4',type:'numbers',text:'Look at 2025. Among the cells that are green (greenness ratio 0.8 or higher), find the one with the highest structural loss. Hover over it and write the two numbers you see. If you cannot find one, tick “none”.'},
- {id:'q5',type:'radio',text:'Look at 2025. Focus on the cells that are dark green (greenness ratio 0.8 or higher) and above the noise zone. Which burn severity do most of these cells have?',
-  opts:[['high','High'],['moderate','Moderate'],['low','Low'],['mixed','No clear majority']]},
- {id:'q6',type:'abc',text:'Look at 2025. Three cells are marked A, B and C in the view. For each, is the structural loss real (above the noise zone), or could it be noise (inside the zone)? Then rate how confident you are, from 1 (guessing) to 5 (certain).'}
+ {id:'q5',type:'abc',text:'Look at 2025. Three cells are marked A, B and C in the view. For each, is the structural loss real (above the noise zone), or could it be noise (inside the zone)? Then rate how confident you are, from 1 (guessing) to 5 (certain).'}
 ];
 var NQ=QUESTIONS.length;
 var LIKERT=['I could tell which changes were real and which could be noise.','I could tell where greenness and structure disagreed.','This view was easy to read.','I felt confident in my answers.'];
@@ -153,7 +151,7 @@ function intro(){
     setMain('<div class="center"><h1>Study 2</h1><p class="err">This link is missing its order number. Please use the link you were given (it ends in <code>?order=1</code> to <code>?order=4</code>).</p></div>');return;
   }
   setMain('<div class="center"><h1>Study 2: reading wildfire recovery</h1>'+
-   '<p>You will look at measurements of forest recovery for two California wildfires. You will use a 3D view for one fire and a set of 2D maps for the other, and answer 6 questions each time.</p>'+
+   '<p>You will look at measurements of forest recovery for two California wildfires. You will use a 3D view for one fire and a set of 2D maps for the other, and answer 5 questions each time.</p>'+
    '<p>Pick one answer per question. <b>Each question is timed</b>, so please do not stop partway through a question. You cannot go back to an earlier question.</p>'+
    '<h2>Helpful definitions</h2>'+defsHTML()+
    '<p class="note">These definitions stay available during the questions.</p>'+
@@ -173,7 +171,7 @@ function warm(){
   setMain(paneHTML(rd)+'<div class="side"><h2 style="margin-top:0">Round '+(S.r+1)+' of 2</h2>'+
    '<p>You will look at the <b>'+NAMES[rd.fire]+'</b> in a <b>'+(rd.view==='3d'?'3D view':'set of 2D maps')+'</b>.</p>'+
    '<p>'+HINT[rd.view]+'</p>'+
-   '<p>Take a minute to explore the view. This part is <b>not timed</b>. When you are ready, press the button to start the 6 questions.</p>'+
+   '<p>Take a minute to explore the view. This part is <b>not timed</b>. When you are ready, press the button to start the 5 questions.</p>'+
    '<details class="defs"><summary>Definitions</summary>'+DEFS.map(function(d){return '<p style="margin:6px 0 0"><b>'+d[0]+'.</b> '+d[1]+'</p>'}).join('')+'</details>'+
    '<button id="ready">I am ready: start the questions</button></div>');
   var t=now();S.hidden=0;
@@ -268,23 +266,23 @@ function view1Q(){
 /* ---------- results ---------- */
 function score(rd){
   var K=KEY[rd.fire],a=rd.answers,out={};
-  out.q1=a.q1===K.q1;out.q2a=a.q2.a===K.q2.a;out.q2b=a.q2.b===K.q2.b;out.q2=out.q2a&&out.q2b;out.q5=a.q5===K.q5;
+  out.q1=a.q1===K.q1;out.q2a=a.q2.a===K.q2.a;out.q2b=a.q2.b===K.q2.b;out.q2=out.q2a&&out.q2b;
   var n=a.q3;out.q3=!!n&&!n.none&&n.loss>K.thr&&n.loss<=1&&n.ndvi>=0.8;
   var m=a.q4;out.q4=!!m&&!m.none&&m.ndvi>=0.8&&m.loss>=K.maxloss-0.04&&m.loss<=1;
-  out.q6A=a.q6.A.answer===K.q6.A;out.q6B=a.q6.B.answer===K.q6.B;      // C is borderline: confidence only, not scored
+  out.q5A=a.q5.A.answer===K.q5.A;out.q5B=a.q5.B.answer===K.q5.B;      // C is borderline: confidence only, not scored
   return out;
 }
 function results(){
   return {pid:S.pid,order:ORDER,startedAt:S.startedAt,endedAt:new Date().toISOString(),userAgent:navigator.userAgent,screen:screen.width+'x'+screen.height,
-    rounds:S.rounds.map(function(rd,i){return {round:i+1,view:rd.view,fire:rd.fire,url:rd.url,practiceMs:rd.practiceMs,answers:rd.answers,timesMs:rd.times,hiddenMs:rd.hiddenMs,correct:rd.answers.q6?score(rd):null,ratings:rd.ratings}}),
+    rounds:S.rounds.map(function(rd,i){return {round:i+1,view:rd.view,fire:rd.fire,url:rd.url,practiceMs:rd.practiceMs,answers:rd.answers,timesMs:rd.times,hiddenMs:rd.hiddenMs,correct:rd.answers.q5?score(rd):null,ratings:rd.ratings}}),
     preference:S.pref||null,comment:S.comment,view1Comment:S.v1};
 }
 function backup(){try{localStorage.setItem('study2_'+S.pid,JSON.stringify({pid:S.pid,order:ORDER,rounds:S.rounds,preference:S.pref||null,comment:S.comment,view1Comment:S.v1}))}catch(e){}}
 function csv(R){
   var rows=[['pid','order','round','view','fire','question','answer','correct','time_ms','hidden_ms']];
   R.rounds.forEach(function(rd){
-    ['q1','q2','q3','q4','q5'].forEach(function(id){var a=rd.answers[id];rows.push([R.pid,R.order,rd.round,rd.view,rd.fire,id,(id==='q3'||id==='q4')?(a.none?'none':a.loss+' | '+a.ndvi):(id==='q2'?'A:'+a.a+' | B:'+a.b:a),rd.correct[id],rd.timesMs[id],rd.hiddenMs[id]])});
-    ['A','B','C'].forEach(function(k){var a=rd.answers.q6[k];rows.push([R.pid,R.order,rd.round,rd.view,rd.fire,'q6'+k,a.answer+' (confidence '+a.confidence+')',k==='C'?'':rd.correct['q6'+k],rd.timesMs.q6,rd.hiddenMs.q6])});
+    ['q1','q2','q3','q4'].forEach(function(id){var a=rd.answers[id];rows.push([R.pid,R.order,rd.round,rd.view,rd.fire,id,(id==='q3'||id==='q4')?(a.none?'none':a.loss+' | '+a.ndvi):(id==='q2'?'A:'+a.a+' | B:'+a.b:a),rd.correct[id],rd.timesMs[id],rd.hiddenMs[id]])});
+    ['A','B','C'].forEach(function(k){var a=rd.answers.q5[k];rows.push([R.pid,R.order,rd.round,rd.view,rd.fire,'q5'+k,a.answer+' (confidence '+a.confidence+')',k==='C'?'':rd.correct['q5'+k],rd.timesMs.q5,rd.hiddenMs.q5])});
     rows.push([R.pid,R.order,rd.round,rd.view,rd.fire,'ratings',rd.ratings.join(' '),'','','']);
     rows.push([R.pid,R.order,rd.round,rd.view,rd.fire,'practice','','',rd.practiceMs,'']);
   });
