@@ -1,4 +1,4 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Wildfire Recovery in California: Structure vs Greenness (View 2)</title><link rel="stylesheet" href="style.css"></head><body>
+\<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Wildfire Recovery in California: Structural Loss vs Greenness (View 2)</title><link rel="stylesheet" href="style.css"></head><body>
     <!--BODY-->
     <div class="v2">
     <main>
@@ -9,10 +9,12 @@
         <option value="creek">Creek Fire</option>
         <option value="caldor">Caldor Fire</option>
         <option value="castle">Castle Fire</option>
-      </select>: Structural vs Greenness Recovery</h1>
+      </select>: Structural Loss vs Greenness Recovery</h1>
 
-    <p class="sub">Each column is one 1/120° cell.<br><b>Height</b> = structural recovery (GEDI RH95 post/pre).<br><b>Color</b> = greenness recovery (NDVI post/pre).<br><b>Burn severity</b> (MTBS: high, moderate, low) = solid, wireframe and faint wireframe columns.</p>
-    <p class="sub" id="rt-desc"><b>Retention threshold:</b> the red region is the retention threshold, which approzimates how much structure could be lost from GEDI sampling error alone. Columns that stay below the threshold indicate real loss. Columns that reach up into the threshold could simply be noise. A structural ratio below the retention threshold is beyond sampling noise.</p>
+    <p class="sub" id="key-msg" style="border-left:3px solid #8FD16A;padding:6px 10px;margin:8px 0"><b>How to read it:</b> a tall bar (high structural loss) that is also green (high NDVI ratio) marks an area where greenness is outpacing structural recovery.</p>
+
+    <p class="sub">Each column is one 1/120° cell.<br><b>Height</b> = <span id="ht-desc">structural loss (1 − GEDI RH95 post/pre). A flat tile means no loss; empty ground means no data.</span><br><b>Color</b> = greenness recovery (NDVI post/pre).<br><b>Burn severity</b> (MTBS: high, moderate, low) = solid, wireframe and faint wireframe columns.</p>
+    <p class="sub" id="rt-desc"><b>Noise zone:</b> the red zone marks how much structure could be lost just from GEDI sampling error. Columns that rise above the zone indicate real loss. Columns that stay inside it could simply be noise.</p>
     <p class="sub" id="ign"></p>
     <div id="stage" role="img" aria-label="3D column chart of wildfire recovery cells"></div>
     <p id="hint">Drag to rotate · right-drag or two fingers to pan · scroll or pinch to zoom · hover a column for details. <button id="reset" type="button">Reset view</button></p>
@@ -23,14 +25,13 @@
         <div class="stat">Greenness recovery: NDVI, post-fire / pre-fire</div>
         <div class="ramp" id="ramp"></div>
         <div class="ticks"><span id="rampMin"></span><span id="rampMid"></span><span id="rampMax"></span></div></section>
-    <section><h2>Reference lines</h2>
-        <label class="tg"><input type="checkbox" id="tgNf" checked><span style="display:inline-block;width:12px;height:12px;margin-right:6px;background:rgba(224,49,49,.35);border:1px solid #E03131"></span>Retention threshold</label>
-        <label class="tg"><input type="checkbox" id="tgR1" checked><span style="display:inline-block;width:12px;height:12px;margin-right:6px;background:rgba(138,143,152,.5);border:1px solid #8a8f98"></span>R = 1 (no change)</label></section>
+    <section><h2>Noise zone</h2>
+        <label class="tg"><input type="checkbox" id="tgNf" checked><span style="display:inline-block;width:12px;height:12px;margin-right:6px;background:rgba(224,49,49,.35);border:1px solid #E03131"></span><span id="nf-name">Noise zone</span></label></section>
     <section><h2>Burn severity</h2>
         <label class="tg"><input type="checkbox" id="sev1" checked><span id="sevtxt1">High (solid mesh)</span></label>
         <label class="tg"><input type="checkbox" id="sev2" checked><span id="sevtxt2">Moderate (wireframe)</span></label>
         <label class="tg"><input type="checkbox" id="sev3" checked><span id="sevtxt3">Low (faint wireframe)</span></label>
-        <label class="tg"><input type="checkbox" id="tgBelow">Only cells below the retention threshold</label></section>
+        <label class="tg"><input type="checkbox" id="tgBelow"> <span id="below-t">Only cells above the noise zone</span></label></section>
     <section><h2>This year</h2><div id="stats"></div></section>
     <div id="yrNote" class="stat" style="color:#D9480F"></div>
 
@@ -39,4 +40,4 @@
     <!--/BODY-->
     <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
-    <script src="app.js"></script></body></html>
+    <script src="app_topview.js"></script></body></html>
