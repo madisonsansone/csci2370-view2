@@ -3,6 +3,3 @@ View 2 research visualization project using real data for 6 California fires: Di
 
 
 Check it out here: https://madisonsansone.github.io/csci2370-view2/
-
-
-2D baseline: https://madisonsansone.github.io/csci2370-view2/baseline.html
