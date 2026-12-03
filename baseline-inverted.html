@@ -52,7 +52,7 @@ var STUDY=QS.has('study');                                         // ?study: 20
 var FILE='data/cells_'+FIRE+'.json';                               // change the folder here if your data lives elsewhere
 var STUDY_YEARS=[2022,2025];
 var STUDY_CELLS={                                                 // [ix,iy] of the cells marked A, B and C in 2025
-  dixie:{2025:{A:[60,54],B:[17,55],C:[5,48]}},
+  dixie:{2025:{A:[60,54],B:[126,11],C:[5,48]}},
   north:{2025:{A:[35,22],B:[42,35],C:[56,32]}}
 };
 document.title='2D baseline: '+FIRES[FIRE].name;
@@ -145,7 +145,10 @@ function go(D){
   function sy(p,y){return p.geom.pad.t+p.geom.ih-(Math.max(0,Math.min(1.5,y))/1.5)*p.geom.ih}   // NDVI ratio 0..1.5
 
   function colorFor(kind,c){
-    if(kind==='loss')return ramp(LOSS,c.loss);
+    if(kind==='loss'){var col=ramp(LOSS,c.loss);
+      if(above(c))return col;
+      var m=col.match(/\d+/g).map(Number);                                                 // inside the noise zone: same red tint as the zone on the colour bar
+      return 'rgb('+Math.round(m[0]*.62+232*.38)+','+Math.round(m[1]*.62+34*.38)+','+Math.round(m[2]*.62+42*.38)+')'}
     if(kind==='ndvi')return ramp(H3,(c.nr-rp[0])/(rp[1]-rp[0]));
     if(kind==='noise')return above(c)?ABOVE:INSIDE;
     return SEVC[c.sev]||'#999';
