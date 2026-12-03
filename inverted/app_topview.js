@@ -177,7 +177,7 @@
     // faint outline along the edges of the zone, so the threshold height is easy to see
     nfLine.add(new THREE.LineSegments(new THREE.EdgesGeometry(nfLine.geometry),new THREE.LineBasicMaterial({color:0xE8222A,transparent:true,opacity:.4})));
     // lid: a brighter sheet at the threshold height, with a faint grid, so the ceiling of the zone is easy to see
-    var lid=new THREE.Mesh(new THREE.PlaneGeometry(g.nx,g.ny),new THREE.MeshBasicMaterial({color:0xE8222A,transparent:true,opacity:.3,side:THREE.DoubleSide,depthWrite:false}));
+    var lid=new THREE.Mesh(new THREE.PlaneGeometry(g.nx,g.ny),new THREE.MeshBasicMaterial({color:0xE8222A,transparent:true,opacity:.2,side:THREE.DoubleSide,depthWrite:false}));
     lid.rotation.x=-Math.PI/2;lid.position.y=top/2;
     nfLine.add(lid);
     var gp=[],gs=10,gy=top/2;
