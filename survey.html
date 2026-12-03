@@ -108,7 +108,7 @@ var QUESTIONS=[
  {id:'q5',type:'abc',text:'Look at 2025. Three cells are marked A, B and C in the view. For each, is the structural loss real (above the noise zone), or could it be noise (inside the zone)? Then rate how confident you are, from 1 (guessing) to 5 (certain).'}
 ];
 var NQ=QUESTIONS.length;
-var LIKERT=['I could tell which changes were real and which could be noise.','I could tell where greenness and structure disagreed.','This view was easy to read.','I felt confident in my answers.'];
+var LIKERT=['This view was easy to read.','I could tell where greenness and structure disagreed.'];
 var HINT={
  '3d':'This is a 3D view. Drag to rotate, scroll to zoom, hover a column for its numbers, and use the year slider to change the year. The tick boxes on the right show or hide parts of the view.',
  '2d':'This is a set of 2D maps. The two years are shown side by side. Hover over any cell to see its numbers; the same cell lights up in every panel.'
@@ -152,7 +152,7 @@ function intro(){
   }
   setMain('<div class="center"><h1>Study 2: reading wildfire recovery</h1>'+
    '<p>You will look at measurements of forest recovery for two California wildfires. You will use a 3D view for one fire and a set of 2D maps for the other, and answer 5 questions each time.</p>'+
-   '<p>Pick one answer per question. Each question is timed<, and you cannot go back to an earlier question.</p>'+
+   '<p>Pick one answer per question. <b>Each question is timed</b>, so please do not stop partway through a question. You cannot go back to an earlier question.</p>'+
    '<h2>Helpful definitions</h2>'+defsHTML()+
    '<p class="note">These definitions stay available during the questions.</p>'+
    '<p><label>Participant ID<br><input type="text" id="pid" value="'+esc(S.pid)+'" placeholder="e.g. S01" autocomplete="off"></label></p>'+
@@ -235,7 +235,7 @@ function rate(){
   setMain('<div class="center"><h1>Your impressions of this view</h1><p class="mut">The '+NAMES[rd.fire]+' in the '+(rd.view==='3d'?'3D view':'2D maps')+'. For each statement, choose a number: 1 = strongly disagree, 7 = strongly agree.</p>'+
     '<div class="likert">'+rows+'</div><p class="err" id="e"></p><button id="next">'+(S.r===0?'Continue to round 2':'Continue')+'</button></div>');
   document.getElementById('next').onclick=function(){
-    var vals=[];for(var i=0;i<LIKERT.length;i++){var c=main.querySelector('input[name=l'+i+']:checked');if(!c){document.getElementById('e').textContent='Please answer all four statements.';return}vals.push(+c.value)}
+    var vals=[];for(var i=0;i<LIKERT.length;i++){var c=main.querySelector('input[name=l'+i+']:checked');if(!c){document.getElementById('e').textContent='Please answer both statements.';return}vals.push(+c.value)}
     rd.ratings=vals;backup();
     if(S.r===0){S.r=1;warm()}else finalQ();
   };
@@ -245,7 +245,7 @@ function finalQ(){
   var PQ=[['find','Which view helped you more to find where greenness and structure disagree?'],['real','Which view helped you more to judge which changes are real rather than noise?']];
   var prefHTML=PQ.map(function(q){return '<p class="q" style="margin-top:14px">'+esc(q[1])+'</p>'+[['3d','The 3D view'],['2d','The 2D maps'],['same','No difference']].map(function(o){return '<label class="opt"><input type="radio" name="p_'+q[0]+'" value="'+o[0]+'"><span>'+o[1]+'</span></label>'}).join('')}).join('');
   setMain('<div class="center"><h1>Two more questions</h1><p class="mut">You have now used both views. Think about the 3D view and the 2D maps together.</p>'+prefHTML+
-    '<p class="q" style="margin-top:14px">What, if anything, was confusing or hard to read in the two fire views?</p><textarea id="c"></textarea><p class="err" id="e"></p><p style="margin-top:12px"><button id="done">Next</button></p></div>');
+    '<p class="q" style="margin-top:14px">Optional: what, if anything, was confusing or hard to read in the two fire views?</p><textarea id="c"></textarea><p class="err" id="e"></p><p style="margin-top:12px"><button id="done">Next</button></p></div>');
   document.getElementById('done').onclick=function(){
     var f=main.querySelector('input[name=p_find]:checked'),r=main.querySelector('input[name=p_real]:checked');
     if(!f||!r){document.getElementById('e').textContent='Please answer both questions about the views.';return}
@@ -257,7 +257,7 @@ function view1Q(){
   setMain('<div class="pane"><iframe id="view" title="View 1" src="'+u+'"></iframe></div>'+
     '<div class="side"><p class="note" style="margin:0 0 8px">View 1 · not timed</p>'+
     '<p class="q">View 1 is the map of California with climate. Take a few minutes to explore it, then answer in your own words.</p>'+
-    '<p>What did you take away from View 1? Did it help you understand how fires relate to precipitation and temperature across the state? Did you find it valuable in any way?</p>'+
+    '<p>In one or two sentences, what did you take away from View 1? Did you find it valuable in any way?</p>'+
     '<textarea id="v1c" style="min-height:160px"></textarea><p class="note"><a href="'+u+'" target="_blank" rel="noopener">Open View 1 in a new tab</a> if it does not show here.</p>'+
     '<p style="margin-top:12px"><button id="done">Submit</button></p></div>');
   document.getElementById('done').onclick=function(){S.v1=document.getElementById('v1c').value.trim();finish()};
