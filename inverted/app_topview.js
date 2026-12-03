@@ -101,7 +101,8 @@
   //load the actual data
   function loadData(key){
     if(cache[key])return Promise.resolve(cache[key]);
-    return fetch(FIRES[key].file).then(function(r){return r.json()}).then(function(d){cache[key]=d;return d});
+    return fetch(FIRES[key].file).then(function(r){return r.json()}).then(function(d){if(STUDY)d.meta.slider=d.meta.slider.filter(function(y){return y.year===2022||y.year===2025});   // study: only 2022 and 2025, like the 2D baseline
+      cache[key]=d;return d});
   }
   loadData(cur.fire).then(function(d){D=d;init();}).catch(function(e){
     stage.insertAdjacentHTML('beforeend','<div id="nodata" style="display:flex">Could not load the data file ('+e.message+'). Serve this folder over http, not file://.</div>')});
@@ -144,6 +145,12 @@
       '</div>'+
       '<div id="tip"></div><div id="nodata"></div>');
     applyText();
+    if(STUDY){                                  // study mode: nothing the 2D baseline cannot show
+      var hide=function(id){var e=$(id);if(e)e.style.display='none'};
+      var st=$('stats');if(st){var sc=st.closest('section');(sc||st).style.display='none'}   // the stats would answer the questions
+      hide('rt-desc');hide('key-msg');hide('yrNote');                                         // explanations are given in the survey, to both views alike
+      var fs=$('fire');if(fs){fs.disabled=true;fs.style.appearance='none';fs.style.border='0';fs.style.background='none';fs.style.color='inherit';fs.style.font='inherit'}
+    }
     setIgnition();
     setYear(cur.year);
     window.addEventListener('resize',onResize);
