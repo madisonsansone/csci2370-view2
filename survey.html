@@ -1,0 +1,287 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Study 2: wildfire views</title>
+<style>
+:root{--bg:#fff;--panel:#F6F7F9;--ink:#1F2A37;--mut:#6B7685;--line:#C9CED6;--accent:#0B5A32;--accent2:#E8222A}
+@media (prefers-color-scheme:dark){:root{--bg:#14181D;--panel:#1B2128;--ink:#E6EAF0;--mut:#9AA6B4;--line:#323B46;--accent:#5EC27F}}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 15px/1.45 Inter,system-ui,sans-serif;display:flex;flex-direction:column}
+header{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 16px;border-bottom:1px solid var(--line);background:var(--panel);font-size:13px;color:var(--mut)}
+header b{color:var(--ink)}
+#bar{height:3px;background:var(--line)}#bar i{display:block;height:100%;width:0;background:var(--accent);transition:width .25s}
+main{flex:1;min-height:0;display:flex}
+.pane{flex:1;min-width:0;display:flex}
+.pane iframe{flex:1;border:0;width:100%;height:100%;background:var(--bg)}
+.side{width:410px;max-width:44vw;border-left:1px solid var(--line);padding:16px 18px;overflow-y:auto;background:var(--bg)}
+.center{max-width:760px;margin:0 auto;padding:24px 18px;overflow-y:auto;width:100%}
+h1{font:700 22px/1.2 Inter,system-ui,sans-serif;margin:0 0 8px}
+h2{font:700 17px/1.25 Inter,system-ui,sans-serif;margin:16px 0 6px}
+p{margin:0 0 10px}.mut{color:var(--mut)}
+.q{font-weight:600;margin:0 0 10px}
+label.opt{display:flex;gap:9px;align-items:flex-start;padding:8px 10px;margin:0 0 6px;border:1px solid var(--line);border-radius:6px;cursor:pointer}
+label.opt:hover{background:var(--panel)}
+label.opt input{margin-top:3px}
+input[type=text]{font:inherit;padding:7px 9px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);width:100%}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:0 0 10px}
+.row2 span{display:block;font-size:12px;color:var(--mut);margin-bottom:3px}
+button{font:600 15px Inter,system-ui,sans-serif;padding:10px 18px;border-radius:6px;border:1px solid var(--accent);background:var(--accent);color:#fff;cursor:pointer}
+button.sec{background:transparent;color:var(--ink);border-color:var(--line)}
+button:disabled{opacity:.4;cursor:not-allowed}
+.defs{border:1px solid var(--line);border-radius:6px;padding:10px 12px;background:var(--panel);font-size:13px;margin:0 0 14px}
+.defs dt{font-weight:700;margin-top:6px}.defs dd{margin:0}
+details.defs summary{cursor:pointer;font-weight:600}
+table.six{width:100%;border-collapse:collapse;font-size:14px}
+table.six td,table.six th{padding:6px 4px;border-top:1px solid var(--line);text-align:left;vertical-align:top}
+table.six label{display:inline-flex;gap:5px;margin-right:10px;align-items:center;cursor:pointer}
+.likert{display:grid;grid-template-columns:1fr repeat(7,34px);gap:2px 0;align-items:center;font-size:14px;margin:8px 0 14px}
+.likert .h{font-size:12px;color:var(--mut);text-align:center}
+.likert input{justify-self:center}
+.note{font-size:12px;color:var(--mut)}
+.err{color:#b00020;font-size:13px;margin:6px 0}
+textarea{font:inherit;width:100%;min-height:90px;padding:8px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink)}
+@media (max-width:860px){main{flex-direction:column}.pane{flex:none;height:55vh}.side{width:100%;max-width:none;border-left:0;border-top:1px solid var(--line)}}
+</style>
+</head>
+<body>
+<!--
+  STUDY 2 SURVEY
+  Links (give two students each):   survey.html?order=1   3D Dixie first, then 2D North
+                                    survey.html?order=2   3D North first, then 2D Dixie
+                                    survey.html?order=3   2D Dixie first, then 3D North
+                                    survey.html?order=4   2D North first, then 3D Dixie
+  Optional:  &pid=S01   pre-fills the participant ID.
+  Responses: always offered as a JSON + CSV download at the end. To also collect them automatically, set CONFIG.ENDPOINT
+  to a Google Apps Script web app URL, e.g. a script bound to a Google Sheet containing:
+      function doPost(e){var d=JSON.parse(e.postData.contents);
+        SpreadsheetApp.getActiveSpreadsheet().getSheetByName('responses')
+          .appendRow([new Date(),d.pid,d.order,JSON.stringify(d)]);return ContentService.createTextOutput('ok')}
+  (deploy as Web app, "Anyone" can access).
+-->
+<header><div id="hl"><b>Study 2</b></div><div id="hr"></div></header>
+<div id="bar"><i id="barfill"></i></div>
+<main id="main"></main>
+<script>
+(function(){
+'use strict';
+var CONFIG={
+  VIEW3D:'inverted/index.html',      // the 3D view (opened as ...?fire=dixie&study)
+  VIEW2D:'baseline.html',            // the 2D baseline (opened as ...?fire=dixie&study)
+  ENDPOINT:''                        // optional: URL that receives the results as JSON (see comment above)
+};
+var NAMES={dixie:'Dixie Fire',north:'North Complex Fire'};
+var ORDERS={                         // [view, fire] for round 1 and round 2; every view/fire pair is seen first by one pair of students
+  1:[['3d','dixie'],['2d','north']],
+  2:[['3d','north'],['2d','dixie']],
+  3:[['2d','dixie'],['3d','north']],
+  4:[['2d','north'],['3d','dixie']]
+};
+var KEY={                            // answer key, checked from the data (see the Protocol and Answer Key doc)
+  dixie:{q1:'up30',q2:'greener-more-loss',q3:'b',q5:'moderate',q6:{A:'real',B:'noise'},thr:0.383},
+  north:{q1:'up20',q2:'greener-more-loss',q3:'c',q5:'high',q6:{A:'real',B:'noise'},thr:0.44}
+};
+var QS=new URLSearchParams(location.search);
+var ORDER=ORDERS[QS.get('order')]?+QS.get('order'):null;
+
+var DEFS=[
+ ['Structural loss','How much of the height and layering of the vegetation has been lost compared with before the fire. 0 means none; 1 means all of it. A cell that gained structure counts as 0.'],
+ ['NDVI ratio (greenness)','How green the land looks from space now, compared with before the fire. 1 means the same as before; below 1 means less green.'],
+ ['Noise zone','Satellite measurements of structure are noisy (GEDI sampling error). Structural loss inside the noise zone is small enough that it could be noise. Loss above the zone is larger than the noise, so it counts as real. Both views show the zone in red.'],
+ ['Burn severity','How badly each cell burned (MTBS): high, moderate or low.'],
+ ['Cell','Each square is a cell, roughly 0.9 km tall and 0.7 km wide. Every cell is burned land.']
+];
+function defsHTML(){return '<dl class="defs">'+DEFS.map(function(d){return '<dt>'+d[0]+'</dt><dd>'+d[1]+'</dd>'}).join('')+'</dl>'}
+
+var QUESTIONS=[
+ {id:'q1',type:'radio',text:'Compare 2022 with 2025. Did the share of burned cells above the noise zone (cells with real structural loss) go up, go down, or stay about the same? About how much?',
+  opts:[['down','Down'],['same','About the same'],['up10','Up by about 10 percentage points'],['up20','Up by about 20 percentage points'],['up30','Up by about 30 percentage points'],['up40','Up by about 40 percentage points']]},
+ {id:'q2',type:'radio',text:'Compare 2022 with 2025. Across the burned area overall, what happened?',
+  opts:[['greener-less-loss','Greener, with less structural loss (more structure)'],['greener-more-loss','Greener, but with more structural loss (less structure)'],['browner-more-loss','Less green and more structural loss'],['none','No clear change in either']]},
+ {id:'q3',type:'radio',text:'Look at 2025. What share of burned cells are mostly green (NDVI ratio 0.8 or higher) but clearly above the noise zone (real structural loss)?',
+  opts:[['a','Under 2%'],['b','About 5–15%'],['c','About 25–40%'],['d','More than half']]},
+ {id:'q4',type:'numbers',text:'Look at 2025. Find one cell that is mostly green (NDVI ratio 0.8 or higher) but above the noise zone. Hover over it and write the two numbers you see. If you cannot find one, tick “none”.'},
+ {id:'q5',type:'radio',text:'Look at 2025. Of the cells that are mostly green but above the noise zone, which burn severity has the most?',
+  opts:[['high','High'],['moderate','Moderate'],['low','Low']]},
+ {id:'q6',type:'abc',text:'Look at 2025. Three cells are marked A, B and C in the view. For each, is the structural loss real (above the noise zone), or could it be noise (inside the zone)? Then rate how confident you are, from 1 (guessing) to 5 (certain).'}
+];
+var LIKERT=['I could tell which changes were real and which could be noise.','I could tell where greenness and structure disagreed.','This view was easy to read.','I felt confident in my answers.'];
+var HINT={
+ '3d':'This is a 3D view. Drag to rotate, scroll to zoom, hover a column for its numbers, and use the year slider to change the year. The tick boxes on the right show or hide parts of the view.',
+ '2d':'This is a set of 2D maps. The two years are shown side by side. Hover over any cell to see its numbers; the same cell lights up in every panel.'
+};
+
+var S={pid:QS.get('pid')||'',r:0,qi:0,t0:0,hidden:0,hideAt:0,startedAt:null,rounds:[],comment:''};
+var main=document.getElementById('main'),hl=document.getElementById('hl'),hr=document.getElementById('hr'),fill=document.getElementById('barfill');
+function esc(s){return String(s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+function now(){return performance.now()}
+document.addEventListener('visibilitychange',function(){
+  if(document.hidden)S.hideAt=now();else if(S.hideAt){S.hidden+=now()-S.hideAt;S.hideAt=0}
+});
+window.addEventListener('beforeunload',function(e){if(S.step&&S.step!=='intro'&&S.step!=='done'){e.preventDefault();e.returnValue=''}});
+
+function progress(){
+  var total=1+2*(1+6+1)+1,done=0;
+  if(S.step==='intro')done=0;
+  else if(S.step==='final')done=total-1;
+  else if(S.step==='done')done=total;
+  else{done=1+S.r*8+(S.step==='warm'?0:S.step==='q'?1+S.qi:7)}
+  fill.style.width=Math.round(100*done/total)+'%';
+}
+function head(){
+  var rd=S.rounds[S.r],t='<b>Study 2</b>';
+  if(S.step==='warm'||S.step==='q'||S.step==='rate')t+=' · Round '+(S.r+1)+' of 2 · '+NAMES[rd.fire]+', '+(rd.view==='3d'?'3D view':'2D maps');
+  hl.innerHTML=t;
+  hr.textContent=S.step==='q'?'Question '+(S.qi+1)+' of 6':S.step==='warm'?'Look around first':S.step==='rate'?'Your impressions':'';
+  progress();
+}
+function viewURL(rd){return (rd.view==='3d'?CONFIG.VIEW3D:CONFIG.VIEW2D)+'?fire='+rd.fire+'&study'}
+function setMain(html){main.innerHTML=html}
+function paneHTML(rd){return '<div class="pane"><iframe id="view" title="data view" src="'+esc(viewURL(rd))+'"></iframe></div>'}
+function sideEl(){return main.querySelector('.side')}
+
+/* ---------- screens ---------- */
+function intro(){
+  S.step='intro';head();
+  if(!ORDER){
+    setMain('<div class="center"><h1>Study 2</h1><p class="err">This link is missing its order number. Please use the link you were given (it ends in <code>?order=1</code> to <code>?order=4</code>).</p></div>');return;
+  }
+  setMain('<div class="center"><h1>Study 2: reading wildfire recovery</h1>'+
+   '<p>You will look at satellite measurements of two California wildfires. You will use a 3D view for one fire and a set of 2D maps for the other, and answer 6 questions each time. It takes about 25 minutes.</p>'+
+   '<p>Pick one answer per question. There are no trick questions, and you are not being tested. The tool is. <b>Each question is timed</b>, so please work at a comfortable pace and do not stop partway through a question. You cannot go back to an earlier question.</p>'+
+   '<h2>Helpful definitions</h2>'+defsHTML()+
+   '<p class="note">These definitions stay available during the questions.</p>'+
+   '<p><label>Participant ID<br><input type="text" id="pid" value="'+esc(S.pid)+'" placeholder="e.g. S01" autocomplete="off"></label></p>'+
+   '<p class="err" id="e"></p><button id="go">Start</button></div>');
+  document.getElementById('go').onclick=function(){
+    var v=document.getElementById('pid').value.trim();
+    if(!v){document.getElementById('e').textContent='Please enter your participant ID.';return}
+    S.pid=v;S.startedAt=new Date().toISOString();
+    S.rounds=ORDERS[ORDER].map(function(o){return {view:o[0],fire:o[1],url:'',practiceMs:null,answers:{},times:{},hiddenMs:{},ratings:[]}});
+    S.r=0;warm();
+  };
+}
+function warm(){
+  var rd=S.rounds[S.r];S.step='warm';head();
+  rd.url=viewURL(rd);
+  setMain(paneHTML(rd)+'<div class="side"><h2 style="margin-top:0">Round '+(S.r+1)+' of 2</h2>'+
+   '<p>You will look at the <b>'+NAMES[rd.fire]+'</b> in a <b>'+(rd.view==='3d'?'3D view':'set of 2D maps')+'</b>.</p>'+
+   '<p>'+HINT[rd.view]+'</p>'+
+   '<p>Take a minute to explore the view. This part is <b>not timed</b>. When you are ready, press the button to start the 6 questions.</p>'+
+   '<details class="defs"><summary>Definitions</summary>'+DEFS.map(function(d){return '<p style="margin:6px 0 0"><b>'+d[0]+'.</b> '+d[1]+'</p>'}).join('')+'</details>'+
+   '<button id="ready">I am ready: start the questions</button></div>');
+  var t=now();S.hidden=0;
+  document.getElementById('ready').onclick=function(){rd.practiceMs=Math.round(now()-t-S.hidden);S.qi=0;question()};
+}
+function sideTop(rd,qi){return '<p class="note" style="margin:0 0 8px">'+NAMES[rd.fire]+' · '+(rd.view==='3d'?'3D view':'2D maps')+' · question '+(qi+1)+' of 6</p>'}
+var DEFS_IN_Q='<details class="defs"><summary>Definitions</summary>'+DEFS.map(function(d){return '<p style="margin:6px 0 0"><b>'+d[0]+'.</b> '+d[1]+'</p>'}).join('')+'</details>';
+
+function question(){
+  var rd=S.rounds[S.r],q=QUESTIONS[S.qi];S.step='q';head();
+  var iframe=document.getElementById('view');
+  var body='<div class="side">'+sideTop(rd,S.qi)+'<p class="q">'+(S.qi+1)+'. '+esc(q.text)+'</p><div id="in">'+inputHTML(q)+'</div><p class="err" id="e"></p>'+
+    '<button id="next" disabled>'+(S.qi<5?'Next':'Finish this round')+'</button>'+'<div style="margin-top:14px">'+DEFS_IN_Q+'</div></div>';
+  if(iframe&&main.querySelector('.pane')){      // keep the same view loaded between questions of a round
+    var old=main.querySelector('.side');if(old)old.remove();main.insertAdjacentHTML('beforeend',body);
+  }else setMain(paneHTML(rd)+body);
+  var next=document.getElementById('next');
+  function check(){var a=read(q);next.disabled=!a.ok;return a}
+  main.querySelector('#in').addEventListener('input',check);main.querySelector('#in').addEventListener('change',check);
+  next.onclick=function(){
+    var a=check();if(!a.ok){document.getElementById('e').textContent=a.msg||'Please answer before continuing.';return}
+    rd.times[q.id]=Math.round(now()-S.t0-S.hidden);rd.hiddenMs[q.id]=Math.round(S.hidden);
+    rd.answers[q.id]=a.value;backup();
+    if(S.qi<5){S.qi++;question()}else rate();
+  };
+  S.hidden=0;S.hideAt=document.hidden?now():0;S.t0=now();     // the clock for this question starts now
+}
+function inputHTML(q){
+  if(q.type==='radio')return q.opts.map(function(o){return '<label class="opt"><input type="radio" name="a" value="'+o[0]+'"><span>'+esc(o[1])+'</span></label>'}).join('');
+  if(q.type==='numbers')return '<div class="row2"><div><span>Structural loss</span><input type="text" id="n1" inputmode="decimal" placeholder="e.g. 0.55"></div><div><span>NDVI ratio</span><input type="text" id="n2" inputmode="decimal" placeholder="e.g. 0.85"></div></div>'+
+     '<label class="opt"><input type="checkbox" id="none"><span>None: I cannot find one</span></label>';
+  if(q.type==='abc'){
+    return '<table class="six"><tr><th>Cell</th><th>Your answer</th><th>Confidence</th></tr>'+['A','B','C'].map(function(k){
+      return '<tr><td><b>'+k+'</b></td><td><label><input type="radio" name="c'+k+'" value="real">Real loss</label><br><label><input type="radio" name="c'+k+'" value="noise">Could be noise</label></td>'+
+        '<td>'+[1,2,3,4,5].map(function(n){return '<label><input type="radio" name="f'+k+'" value="'+n+'">'+n+'</label>'}).join('')+'</td></tr>'}).join('')+'</table>'+
+      '<p class="note">Confidence: 1 = guessing, 5 = certain.</p>';
+  }
+}
+function read(q){
+  var root=main.querySelector('#in');
+  if(q.type==='radio'){var c=root.querySelector('input[name=a]:checked');return c?{ok:true,value:c.value}:{ok:false}}
+  if(q.type==='numbers'){
+    var none=root.querySelector('#none').checked,a=root.querySelector('#n1'),b=root.querySelector('#n2');
+    a.disabled=b.disabled=none;
+    if(none)return {ok:true,value:{none:true,loss:null,ndvi:null}};
+    var x=parseFloat(a.value),y=parseFloat(b.value);
+    if(isNaN(x)||isNaN(y))return {ok:false};
+    return {ok:true,value:{none:false,loss:x,ndvi:y}};
+  }
+  if(q.type==='abc'){
+    var v={};for(var i=0;i<3;i++){var k='ABC'[i],r=root.querySelector('input[name=c'+k+']:checked'),f=root.querySelector('input[name=f'+k+']:checked');if(!r||!f)return {ok:false};v[k]={answer:r.value,confidence:+f.value}}
+    return {ok:true,value:v};
+  }
+}
+function rate(){
+  var rd=S.rounds[S.r];S.step='rate';head();
+  var rows='<div></div>'+[1,2,3,4,5,6,7].map(function(n){return '<div class="h">'+n+'</div>'}).join('');
+  LIKERT.forEach(function(t,i){rows+='<div>'+esc(t)+'</div>'+[1,2,3,4,5,6,7].map(function(n){return '<input type="radio" name="l'+i+'" value="'+n+'" aria-label="'+esc(t)+' '+n+'">'}).join('')});
+  setMain('<div class="center"><h1>Your impressions of this view</h1><p class="mut">The '+NAMES[rd.fire]+' in the '+(rd.view==='3d'?'3D view':'2D maps')+'. For each statement, choose a number: 1 = strongly disagree, 7 = strongly agree.</p>'+
+    '<div class="likert">'+rows+'</div><p class="err" id="e"></p><button id="next">'+(S.r===0?'Continue to round 2':'Continue')+'</button></div>');
+  document.getElementById('next').onclick=function(){
+    var vals=[];for(var i=0;i<LIKERT.length;i++){var c=main.querySelector('input[name=l'+i+']:checked');if(!c){document.getElementById('e').textContent='Please answer all four statements.';return}vals.push(+c.value)}
+    rd.ratings=vals;backup();
+    if(S.r===0){S.r=1;warm()}else finalQ();
+  };
+}
+function finalQ(){
+  S.step='final';head();
+  setMain('<div class="center"><h1>One last question</h1><p>What, if anything, was confusing or hard to read in the two fire views?</p><textarea id="c"></textarea><p style="margin-top:12px"><button id="done">Submit</button></p></div>');
+  document.getElementById('done').onclick=function(){S.comment=document.getElementById('c').value.trim();finish()};
+}
+
+/* ---------- results ---------- */
+function score(rd){
+  var K=KEY[rd.fire],a=rd.answers,out={};
+  out.q1=a.q1===K.q1;out.q2=a.q2===K.q2;out.q3=a.q3===K.q3;out.q5=a.q5===K.q5;
+  var n=a.q4;out.q4=!!n&&!n.none&&n.loss>K.thr&&n.loss<=1&&n.ndvi>=0.8;
+  out.q6A=a.q6.A.answer===K.q6.A;out.q6B=a.q6.B.answer===K.q6.B;      // C is borderline: confidence only, not scored
+  return out;
+}
+function results(){
+  return {pid:S.pid,order:ORDER,startedAt:S.startedAt,endedAt:new Date().toISOString(),userAgent:navigator.userAgent,screen:screen.width+'x'+screen.height,
+    rounds:S.rounds.map(function(rd,i){return {round:i+1,view:rd.view,fire:rd.fire,url:rd.url,practiceMs:rd.practiceMs,answers:rd.answers,timesMs:rd.times,hiddenMs:rd.hiddenMs,correct:rd.answers.q6?score(rd):null,ratings:rd.ratings}}),
+    comment:S.comment};
+}
+function backup(){try{localStorage.setItem('study2_'+S.pid,JSON.stringify({pid:S.pid,order:ORDER,rounds:S.rounds,comment:S.comment}))}catch(e){}}
+function csv(R){
+  var rows=[['pid','order','round','view','fire','question','answer','correct','time_ms','hidden_ms']];
+  R.rounds.forEach(function(rd){
+    ['q1','q2','q3','q4','q5'].forEach(function(id){var a=rd.answers[id];rows.push([R.pid,R.order,rd.round,rd.view,rd.fire,id,id==='q4'?(a.none?'none':a.loss+' | '+a.ndvi):a,rd.correct[id],rd.timesMs[id],rd.hiddenMs[id]])});
+    ['A','B','C'].forEach(function(k){var a=rd.answers.q6[k];rows.push([R.pid,R.order,rd.round,rd.view,rd.fire,'q6'+k,a.answer+' (confidence '+a.confidence+')',k==='C'?'':rd.correct['q6'+k],rd.timesMs.q6,rd.hiddenMs.q6])});
+    rows.push([R.pid,R.order,rd.round,rd.view,rd.fire,'ratings',rd.ratings.join(' '),'','','']);
+    rows.push([R.pid,R.order,rd.round,rd.view,rd.fire,'practice','','',rd.practiceMs,'']);
+  });
+  return rows.map(function(r){return r.map(function(c){c=(c===undefined||c===null)?'':String(c);return /[",\n]/.test(c)?'"'+c.replace(/"/g,'""')+'"':c}).join(',')}).join('\n');
+}
+function dl(name,text,type){var a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type:type}));a.download=name;document.body.appendChild(a);a.click();a.remove()}
+function finish(){
+  S.step='done';head();
+  var R=results(),json=JSON.stringify(R,null,2),sent='';
+  backup();
+  if(CONFIG.ENDPOINT){fetch(CONFIG.ENDPOINT,{method:'POST',mode:'no-cors',headers:{'Content-Type':'text/plain'},body:json}).then(function(){document.getElementById('sent').textContent='Your answers were sent.'}).catch(function(){document.getElementById('sent').textContent='Sending failed. Please use the download buttons below and send the files to the study leader.'})}
+  setMain('<div class="center"><h1>Thank you!</h1><p>You have finished the study.</p><p id="sent" class="mut">'+(CONFIG.ENDPOINT?'Sending your answers…':'')+'</p>'+
+    '<p>Please download your answers and send both files to the study leader.</p>'+
+    '<p><button id="dj">Download answers (.json)</button> <button class="sec" id="dc">Download answers (.csv)</button></p>'+
+    '<p class="note">Participant '+esc(S.pid)+' · times are recorded for each question.</p></div>');
+  document.getElementById('dj').onclick=function(){dl('study2_'+S.pid+'.json',json,'application/json')};
+  document.getElementById('dc').onclick=function(){dl('study2_'+S.pid+'.csv',csv(R),'text/csv')};
+  window.__study2=R;                     // handy for checking in the console
+}
+intro();
+})();
+</script>
+</body>
+</html>
