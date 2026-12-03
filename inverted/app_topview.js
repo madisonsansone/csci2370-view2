@@ -19,9 +19,10 @@
   var STUDY=QS.has('study');                                   // ?study
   if(QS.get('fire')&&FIRES[QS.get('fire')])cur.fire=QS.get('fire');   // ?fire=north
   if(STUDY)document.body.classList.add('study');
+  if(STUDY)document.documentElement.setAttribute('data-theme','light');   // study mode: always light, same colours for every participant
   var STUDY_CELLS={                                           // [ix,iy] of the cells marked A, B and C in 2025
     dixie:{2025:{A:[60,54],B:[126,11],C:[5,48]}},
-    north:{2025:{A:[35,22],B:[42,35],C:[56,32]}}
+    north:{2025:{A:[35,22],B:[16,34],C:[56,32]}}
   };
   var markers=[];
 
@@ -384,7 +385,7 @@
     if(!hit||hit.instanceId==null){tip.style.display='none';return}
     var c=cellsByMesh[meshes.indexOf(hit.object)][hit.instanceId],k=cellKm(c.lat);
     var floorTxt=STUDY?'':(c.struct_beyond?' · above the noise zone':' · inside the noise zone');   // hidden in study mode
-    tip.innerHTML='<b>'+c.sev+' severity</b><br>Structural loss (GEDI): '+Math.max(0,1-c.sr).toFixed(2)+' (ratio '+c.sr.toFixed(2)+')'+floorTxt+'<br>Greenness ratio (NDVI): '+c.nr.toFixed(2)
+    tip.innerHTML='<b>'+(c.sev==='very low'?'low':c.sev)+' severity</b><br>Structural loss (GEDI): '+Math.max(0,1-c.sr).toFixed(2)+' (ratio '+c.sr.toFixed(2)+')'+floorTxt+'<br>Greenness ratio (NDVI): '+c.nr.toFixed(2)
       +'<br> Cell Center: '+Math.abs(c.lat).toFixed(3)+'°N, '+Math.abs(c.lon).toFixed(3)+'°W'
       +'<br>Cell spans '+k[0].toFixed(2)+' × '+k[1].toFixed(2)+' km ('+k[2].toFixed(2)+' km²)';
     tip.style.display='block';var sr=stage.getBoundingClientRect();
