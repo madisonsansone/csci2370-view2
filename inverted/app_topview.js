@@ -20,7 +20,7 @@
   if(QS.get('fire')&&FIRES[QS.get('fire')])cur.fire=QS.get('fire');   // ?fire=north
   if(STUDY)document.body.classList.add('study');
   var STUDY_CELLS={                                           // [ix,iy] of the cells marked A, B and C in 2025
-    dixie:{2025:{A:[60,54],B:[17,55],C:[5,48]}},
+    dixie:{2025:{A:[60,54],B:[126,11],C:[5,48]}},
     north:{2025:{A:[35,22],B:[42,35],C:[56,32]}}
   };
   var markers=[];
