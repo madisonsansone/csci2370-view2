@@ -367,7 +367,7 @@
 
     el.innerHTML='<div class="stat"><b>'+s.burned_cells+'</b> burned cells · <b>'+s.reference_cells+'</b> reference cells</div>'+
     '<div class="stat">Median structural ratio (burned): <b>'+(+s.median_sr||0).toFixed(2)+'</b></div>'+
-    '<div class="stat">Median NDVI ratio (burned): <b>'+(+s.median_nr||0).toFixed(2)+'</b></div>'+
+    '<div class="stat">Median greenness ratio (burned): <b>'+(+s.median_nr||0).toFixed(2)+'</b></div>'+
     '<div class="stat">'+T().line+'</div>'+
     '<div class="stat"><b>'+pct+'%</b> of burned cells ('+nb+' of '+cs.length+') '+T().stat+'.</div>'+
     '<div class="stat">'+T().share+': high severity <b>'+share(1)+'</b> · moderate <b>'+share(2)+'</b> · low <b>'+share(3)+'</b></div>';
@@ -384,7 +384,7 @@
     if(!hit||hit.instanceId==null){tip.style.display='none';return}
     var c=cellsByMesh[meshes.indexOf(hit.object)][hit.instanceId],k=cellKm(c.lat);
     var floorTxt=STUDY?'':(c.struct_beyond?' · above the noise zone':' · inside the noise zone');   // hidden in study mode
-    tip.innerHTML='<b>'+c.sev+' severity</b><br>Structural loss: '+Math.max(0,1-c.sr).toFixed(2)+' (ratio '+c.sr.toFixed(2)+')'+floorTxt+'<br>NDVI ratio: '+c.nr.toFixed(2)
+    tip.innerHTML='<b>'+c.sev+' severity</b><br>Structural loss (GEDI): '+Math.max(0,1-c.sr).toFixed(2)+' (ratio '+c.sr.toFixed(2)+')'+floorTxt+'<br>Greenness ratio (NDVI): '+c.nr.toFixed(2)
       +'<br> Cell Center: '+Math.abs(c.lat).toFixed(3)+'°N, '+Math.abs(c.lon).toFixed(3)+'°W'
       +'<br>Cell spans '+k[0].toFixed(2)+' × '+k[1].toFixed(2)+' km ('+k[2].toFixed(2)+' km²)';
     tip.style.display='block';var sr=stage.getBoundingClientRect();
