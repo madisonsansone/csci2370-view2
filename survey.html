@@ -69,7 +69,8 @@ textarea{font:inherit;width:100%;min-height:90px;padding:8px;border:1px solid va
 'use strict';
 var CONFIG={
   VIEW3D:'inverted/index.html',      // the 3D view (opened as ...?fire=dixie&study)
-  VIEW2D:'baseline-inverted.html',            // the 2D baseline (opened as ...?fire=dixie&study)
+  VIEW2D:'baseline.html',            // the 2D baseline (opened as ...?fire=dixie&study)
+  VIEW1:'view1/index.html',          // View 1, the California map with climate (set this to its real address)
   ENDPOINT:''                        // optional: URL that receives the results as JSON (see comment above)
 };
 var NAMES={dixie:'Dixie Fire',north:'North Complex Fire'};
@@ -80,15 +81,15 @@ var ORDERS={                         // [view, fire] for round 1 and round 2; ev
   4:[['2d','north'],['3d','dixie']]
 };
 var KEY={                            // answer key, checked from the data (see the Protocol and Answer Key doc)
-  dixie:{q1:'up30',q2:'greener-more-loss',q3:'b',q5:'moderate',q6:{A:'real',B:'noise'},thr:0.383},
-  north:{q1:'up20',q2:'greener-more-loss',q3:'c',q5:'high',q6:{A:'real',B:'noise'},thr:0.44}
+  dixie:{q1:'many',q2:{a:'partly',b:'partly'},q5:'moderate',q6:{A:'real',B:'noise'},thr:0.383,maxloss:0.902},
+  north:{q1:'many',q2:{a:'mostly',b:'partly'},q5:'high',q6:{A:'real',B:'noise'},thr:0.44,maxloss:0.897}
 };
 var QS=new URLSearchParams(location.search);
 var ORDER=ORDERS[QS.get('order')]?+QS.get('order'):null;
 
 var DEFS=[
  ['Structural loss (GEDI)','GEDI stands for Global Ecosystem Dynamics Investigation, a NASA laser instrument on the International Space Station that measures the height of the forest. Structural loss is how much of that height has been lost compared with before the fire. 0 means no loss. 1 means all of the height is lost. A cell that gained structure or height counts as 0.'],
- ['Greenness ratio (NDVI)','NDVI stands for Normalized Difference Vegetation Index, a measure of how green the vegetation is. The greenness ratio compares it with before the fire. 1 means the same greenness as before. Below 1 means less green than before.'],
+ ['Greenness ratio (NDVI)','NDVI stands for Normalized Difference Vegetation Index, a satellite measure of how green the vegetation is. The greenness ratio compares it with before the fire. 1 means the same greenness as before. Below 1 means less green than before.'],
  ['Noise zone','GEDI data is noisy, because GEDI is not sampled at the same place each year. We refer to this as GEDI sampling error. Structural loss (GEDI) inside the noise zone is small enough that it could be noise. Loss above the zone is greater than the noise, and indicates real structural loss. Both views show the noise zone in red.'],
  ['Burn severity','How badly each cell burned (MTBS): high, moderate or low.'],
  ['Cell','Each square is a cell, which represents roughly a 1km aggregation of GEDI and NDVI data for burned forest.']
@@ -96,24 +97,26 @@ var DEFS=[
 function defsHTML(){return '<dl class="defs">'+DEFS.map(function(d){return '<dt>'+d[0]+'</dt><dd>'+d[1]+'</dd>'}).join('')+'</dl>'}
 
 var QUESTIONS=[
- {id:'q1',type:'radio',text:'Compare 2022 with 2025. Did the share of burned cells above the noise zone (cells with real structural loss) go up, go down, or stay about the same? About how much?',
-  opts:[['down','Down'],['same','About the same'],['up10','Up by about 10 percentage points'],['up20','Up by about 20 percentage points'],['up30','Up by about 30 percentage points'],['up40','Up by about 40 percentage points']]},
- {id:'q2',type:'radio',text:'Compare 2022 with 2025. Across the burned area overall, what happened?',
-  opts:[['greener-less-loss','Greener, with less structural loss (more structure)'],['greener-more-loss','Greener, but with more structural loss (less structure)'],['browner-more-loss','Less green and more structural loss'],['none','No clear change in either']]},
- {id:'q3',type:'radio',text:'Look at 2025. What share of burned cells are mostly green (greenness ratio 0.8 or higher) but clearly above the noise zone (real structural loss)?',
-  opts:[['a','Under 2%'],['b','About 5–15%'],['c','About 25–40%'],['d','More than half']]},
- {id:'q4',type:'numbers',text:'Look at 2025. Find one cell that is mostly green (greenness ratio 0.8 or higher) but above the noise zone. Hover over it and write the two numbers you see. If you cannot find one, tick “none”.'},
- {id:'q5',type:'radio',text:'Look at 2025. Of the cells that are mostly green but above the noise zone, which burn severity has the most?',
-  opts:[['high','High'],['moderate','Moderate'],['low','Low']]},
+ {id:'q1',type:'radio',text:'Compare 2022 with 2025. Some cells are dark green (greenness ratio 0.8 or higher) but still above the noise zone. How does the number of these cells change from 2022 to 2025?',
+  opts:[['down','There are fewer in 2025'],['same','About the same number'],['few','A few more in 2025 (up to about double)'],['many','Many more in 2025 (several times as many)']]},
+ {id:'q2',type:'two',text:'Look at 2025. Answer both parts about the overall area. Go by the largest group of cells.',
+  parts:[
+   {k:'a',text:'Part A. How has greenness recovered?',opts:[['mostly','Mostly: most cells are green (greenness ratio 0.8 or higher)'],['partly','Partly: most cells are yellow to light green (greenness ratio 0.5 to 0.8)'],['barely','Barely: most cells are orange (greenness ratio below 0.5)']]},
+   {k:'b',text:'Part B. How has structure recovered?',opts:[['mostly','Mostly: most cells have low structural loss (below 0.1)'],['partly','Partly: most cells have medium structural loss (0.1 to 0.8)'],['barely','Barely: most cells have high structural loss (0.8 or higher)']]}]},
+ {id:'q3',type:'numbers',text:'Look at 2025. Find one cell that is dark green (greenness ratio 0.8 or higher) but above the noise zone. Hover over it and write the two numbers you see. If you cannot find one, tick “none”.'},
+ {id:'q4',type:'numbers',text:'Look at 2025. Among the cells that are green (greenness ratio 0.8 or higher), find the one with the highest structural loss. Hover over it and write the two numbers you see. If you cannot find one, tick “none”.'},
+ {id:'q5',type:'radio',text:'Look at 2025. Focus on the cells that are dark green (greenness ratio 0.8 or higher) and above the noise zone. Which burn severity do most of these cells have?',
+  opts:[['high','High'],['moderate','Moderate'],['low','Low'],['mixed','No clear majority']]},
  {id:'q6',type:'abc',text:'Look at 2025. Three cells are marked A, B and C in the view. For each, is the structural loss real (above the noise zone), or could it be noise (inside the zone)? Then rate how confident you are, from 1 (guessing) to 5 (certain).'}
 ];
+var NQ=QUESTIONS.length;
 var LIKERT=['I could tell which changes were real and which could be noise.','I could tell where greenness and structure disagreed.','This view was easy to read.','I felt confident in my answers.'];
 var HINT={
  '3d':'This is a 3D view. Drag to rotate, scroll to zoom, hover a column for its numbers, and use the year slider to change the year. The tick boxes on the right show or hide parts of the view.',
  '2d':'This is a set of 2D maps. The two years are shown side by side. Hover over any cell to see its numbers; the same cell lights up in every panel.'
 };
 
-var S={pid:QS.get('pid')||'',r:0,qi:0,t0:0,hidden:0,hideAt:0,startedAt:null,rounds:[],comment:''};
+var S={pid:QS.get('pid')||'',r:0,qi:0,t0:0,hidden:0,hideAt:0,startedAt:null,rounds:[],comment:'',v1:''};
 var main=document.getElementById('main'),hl=document.getElementById('hl'),hr=document.getElementById('hr'),fill=document.getElementById('barfill');
 function esc(s){return String(s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
 function now(){return performance.now()}
@@ -123,18 +126,19 @@ document.addEventListener('visibilitychange',function(){
 window.addEventListener('beforeunload',function(e){if(S.step&&S.step!=='intro'&&S.step!=='done'){e.preventDefault();e.returnValue=''}});
 
 function progress(){
-  var total=1+2*(1+6+1)+1,done=0;
+  var total=1+2*(1+NQ+1)+2,done=0;
   if(S.step==='intro')done=0;
-  else if(S.step==='final')done=total-1;
+  else if(S.step==='final')done=total-2;
+  else if(S.step==='v1')done=total-1;
   else if(S.step==='done')done=total;
-  else{done=1+S.r*8+(S.step==='warm'?0:S.step==='q'?1+S.qi:7)}
+  else{done=1+S.r*(NQ+2)+(S.step==='warm'?0:S.step==='q'?1+S.qi:NQ+1)}
   fill.style.width=Math.round(100*done/total)+'%';
 }
 function head(){
   var rd=S.rounds[S.r],t='<b>Study 2</b>';
   if(S.step==='warm'||S.step==='q'||S.step==='rate')t+=' · Round '+(S.r+1)+' of 2 · '+NAMES[rd.fire]+', '+(rd.view==='3d'?'3D view':'2D maps');
   hl.innerHTML=t;
-  hr.textContent=S.step==='q'?'Question '+(S.qi+1)+' of 6':S.step==='warm'?'Look around first':S.step==='rate'?'Your impressions':'';
+  hr.textContent=S.step==='q'?'Question '+(S.qi+1)+' of '+NQ:S.step==='warm'?'Look around first':S.step==='rate'?'Your impressions':S.step==='v1'?'One last question':'';
   progress();
 }
 function viewURL(rd){return (rd.view==='3d'?CONFIG.VIEW3D:CONFIG.VIEW2D)+'?fire='+rd.fire+'&study'}
@@ -149,7 +153,7 @@ function intro(){
     setMain('<div class="center"><h1>Study 2</h1><p class="err">This link is missing its order number. Please use the link you were given (it ends in <code>?order=1</code> to <code>?order=4</code>).</p></div>');return;
   }
   setMain('<div class="center"><h1>Study 2: reading wildfire recovery</h1>'+
-   '<p>You will look at satellite measurements of forest recovery for two California wildfires. You will use a 3D view for one fire and a set of 2D maps for the other, and answer 6 questions each time.</p>'+
+   '<p>You will look at satellite measurements of forest recovery for two California wildfires. You will use a 3D view for one fire and a set of 2D maps for the other, and answer 6 questions each time. It takes about 25 minutes.</p>'+
    '<p>Pick one answer per question. <b>Each question is timed</b>, so please do not stop partway through a question. You cannot go back to an earlier question.</p>'+
    '<h2>Helpful definitions</h2>'+defsHTML()+
    '<p class="note">These definitions stay available during the questions.</p>'+
@@ -175,14 +179,14 @@ function warm(){
   var t=now();S.hidden=0;
   document.getElementById('ready').onclick=function(){rd.practiceMs=Math.round(now()-t-S.hidden);S.qi=0;question()};
 }
-function sideTop(rd,qi){return '<p class="note" style="margin:0 0 8px">'+NAMES[rd.fire]+' · '+(rd.view==='3d'?'3D view':'2D maps')+' · question '+(qi+1)+' of 6</p>'}
+function sideTop(rd,qi){return '<p class="note" style="margin:0 0 8px">'+NAMES[rd.fire]+' · '+(rd.view==='3d'?'3D view':'2D maps')+' · question '+(qi+1)+' of '+NQ+'</p>'}
 var DEFS_IN_Q='<details class="defs"><summary>Definitions</summary>'+DEFS.map(function(d){return '<p style="margin:6px 0 0"><b>'+d[0]+'.</b> '+d[1]+'</p>'}).join('')+'</details>';
 
 function question(){
   var rd=S.rounds[S.r],q=QUESTIONS[S.qi];S.step='q';head();
   var iframe=document.getElementById('view');
   var body='<div class="side">'+sideTop(rd,S.qi)+'<p class="q">'+(S.qi+1)+'. '+esc(q.text)+'</p><div id="in">'+inputHTML(q)+'</div><p class="err" id="e"></p>'+
-    '<button id="next" disabled>'+(S.qi<5?'Next':'Finish this round')+'</button>'+'<div style="margin-top:14px">'+DEFS_IN_Q+'</div></div>';
+    '<button id="next" disabled>'+(S.qi<NQ-1?'Next':'Finish this round')+'</button>'+'<div style="margin-top:14px">'+DEFS_IN_Q+'</div></div>';
   if(iframe&&main.querySelector('.pane')){      // keep the same view loaded between questions of a round
     var old=main.querySelector('.side');if(old)old.remove();main.insertAdjacentHTML('beforeend',body);
   }else setMain(paneHTML(rd)+body);
@@ -193,12 +197,13 @@ function question(){
     var a=check();if(!a.ok){document.getElementById('e').textContent=a.msg||'Please answer before continuing.';return}
     rd.times[q.id]=Math.round(now()-S.t0-S.hidden);rd.hiddenMs[q.id]=Math.round(S.hidden);
     rd.answers[q.id]=a.value;backup();
-    if(S.qi<5){S.qi++;question()}else rate();
+    if(S.qi<NQ-1){S.qi++;question()}else rate();
   };
   S.hidden=0;S.hideAt=document.hidden?now():0;S.t0=now();     // the clock for this question starts now
 }
 function inputHTML(q){
   if(q.type==='radio')return q.opts.map(function(o){return '<label class="opt"><input type="radio" name="a" value="'+o[0]+'"><span>'+esc(o[1])+'</span></label>'}).join('');
+  if(q.type==='two')return q.parts.map(function(p){return '<p class="q" style="margin-top:10px">'+esc(p.text)+'</p>'+p.opts.map(function(o){return '<label class="opt"><input type="radio" name="p'+p.k+'" value="'+o[0]+'"><span>'+esc(o[1])+'</span></label>'}).join('')}).join('');
   if(q.type==='numbers')return '<div class="row2"><div><span>Structural loss (GEDI)</span><input type="text" id="n1" inputmode="decimal" placeholder="e.g. 0.55"></div><div><span>Greenness ratio (NDVI)</span><input type="text" id="n2" inputmode="decimal" placeholder="e.g. 0.85"></div></div>'+
      '<label class="opt"><input type="checkbox" id="none"><span>None: I cannot find one</span></label>';
   if(q.type==='abc'){
@@ -211,6 +216,7 @@ function inputHTML(q){
 function read(q){
   var root=main.querySelector('#in');
   if(q.type==='radio'){var c=root.querySelector('input[name=a]:checked');return c?{ok:true,value:c.value}:{ok:false}}
+  if(q.type==='two'){var pa=root.querySelector('input[name=pa]:checked'),pb=root.querySelector('input[name=pb]:checked');return (pa&&pb)?{ok:true,value:{a:pa.value,b:pb.value}}:{ok:false}}
   if(q.type==='numbers'){
     var none=root.querySelector('#none').checked,a=root.querySelector('#n1'),b=root.querySelector('#n2');
     a.disabled=b.disabled=none;
@@ -238,32 +244,52 @@ function rate(){
 }
 function finalQ(){
   S.step='final';head();
-  setMain('<div class="center"><h1>One last question</h1><p>What, if anything, was confusing or hard to read in the two fire views?</p><textarea id="c"></textarea><p style="margin-top:12px"><button id="done">Submit</button></p></div>');
-  document.getElementById('done').onclick=function(){S.comment=document.getElementById('c').value.trim();finish()};
+  var PQ=[['find','Which view helped you more to find where greenness and structure disagree?'],['real','Which view helped you more to judge which changes are real rather than noise?']];
+  var prefHTML=PQ.map(function(q){return '<p class="q" style="margin-top:14px">'+esc(q[1])+'</p>'+[['3d','The 3D view'],['2d','The 2D maps'],['same','No difference']].map(function(o){return '<label class="opt"><input type="radio" name="p_'+q[0]+'" value="'+o[0]+'"><span>'+o[1]+'</span></label>'}).join('')}).join('');
+  setMain('<div class="center"><h1>Two more questions</h1><p class="mut">You have now used both views. Think about the 3D view and the 2D maps together.</p>'+prefHTML+
+    '<p class="q" style="margin-top:14px">What, if anything, was confusing or hard to read in the two fire views?</p><textarea id="c"></textarea><p class="err" id="e"></p><p style="margin-top:12px"><button id="done">Next</button></p></div>');
+  document.getElementById('done').onclick=function(){
+    var f=main.querySelector('input[name=p_find]:checked'),r=main.querySelector('input[name=p_real]:checked');
+    if(!f||!r){document.getElementById('e').textContent='Please answer both questions about the views.';return}
+    S.pref={find:f.value,real:r.value};S.comment=document.getElementById('c').value.trim();view1Q()};
+}
+function view1Q(){
+  S.step='v1';head();
+  var u=esc(CONFIG.VIEW1);
+  setMain('<div class="pane"><iframe id="view" title="View 1" src="'+u+'"></iframe></div>'+
+    '<div class="side"><p class="note" style="margin:0 0 8px">View 1 · not timed</p>'+
+    '<p class="q">View 1 is the map of California with climate. Take a few minutes to explore it, then answer in your own words.</p>'+
+    '<p>What did you take away from View 1? Did it help you understand how fires relate to precipitation and temperature across the state? Did you find it valuable in any way?</p>'+
+    '<textarea id="v1c" style="min-height:160px"></textarea><p class="note"><a href="'+u+'" target="_blank" rel="noopener">Open View 1 in a new tab</a> if it does not show here.</p>'+
+    '<p style="margin-top:12px"><button id="done">Submit</button></p></div>');
+  document.getElementById('done').onclick=function(){S.v1=document.getElementById('v1c').value.trim();finish()};
 }
 
 /* ---------- results ---------- */
 function score(rd){
   var K=KEY[rd.fire],a=rd.answers,out={};
-  out.q1=a.q1===K.q1;out.q2=a.q2===K.q2;out.q3=a.q3===K.q3;out.q5=a.q5===K.q5;
-  var n=a.q4;out.q4=!!n&&!n.none&&n.loss>K.thr&&n.loss<=1&&n.ndvi>=0.8;
+  out.q1=a.q1===K.q1;out.q2a=a.q2.a===K.q2.a;out.q2b=a.q2.b===K.q2.b;out.q2=out.q2a&&out.q2b;out.q5=a.q5===K.q5;
+  var n=a.q3;out.q3=!!n&&!n.none&&n.loss>K.thr&&n.loss<=1&&n.ndvi>=0.8;
+  var m=a.q4;out.q4=!!m&&!m.none&&m.ndvi>=0.8&&m.loss>=K.maxloss-0.04&&m.loss<=1;
   out.q6A=a.q6.A.answer===K.q6.A;out.q6B=a.q6.B.answer===K.q6.B;      // C is borderline: confidence only, not scored
   return out;
 }
 function results(){
   return {pid:S.pid,order:ORDER,startedAt:S.startedAt,endedAt:new Date().toISOString(),userAgent:navigator.userAgent,screen:screen.width+'x'+screen.height,
     rounds:S.rounds.map(function(rd,i){return {round:i+1,view:rd.view,fire:rd.fire,url:rd.url,practiceMs:rd.practiceMs,answers:rd.answers,timesMs:rd.times,hiddenMs:rd.hiddenMs,correct:rd.answers.q6?score(rd):null,ratings:rd.ratings}}),
-    comment:S.comment};
+    preference:S.pref||null,comment:S.comment,view1Comment:S.v1};
 }
-function backup(){try{localStorage.setItem('study2_'+S.pid,JSON.stringify({pid:S.pid,order:ORDER,rounds:S.rounds,comment:S.comment}))}catch(e){}}
+function backup(){try{localStorage.setItem('study2_'+S.pid,JSON.stringify({pid:S.pid,order:ORDER,rounds:S.rounds,preference:S.pref||null,comment:S.comment,view1Comment:S.v1}))}catch(e){}}
 function csv(R){
   var rows=[['pid','order','round','view','fire','question','answer','correct','time_ms','hidden_ms']];
   R.rounds.forEach(function(rd){
-    ['q1','q2','q3','q4','q5'].forEach(function(id){var a=rd.answers[id];rows.push([R.pid,R.order,rd.round,rd.view,rd.fire,id,id==='q4'?(a.none?'none':a.loss+' | '+a.ndvi):a,rd.correct[id],rd.timesMs[id],rd.hiddenMs[id]])});
+    ['q1','q2','q3','q4','q5'].forEach(function(id){var a=rd.answers[id];rows.push([R.pid,R.order,rd.round,rd.view,rd.fire,id,(id==='q3'||id==='q4')?(a.none?'none':a.loss+' | '+a.ndvi):(id==='q2'?'A:'+a.a+' | B:'+a.b:a),rd.correct[id],rd.timesMs[id],rd.hiddenMs[id]])});
     ['A','B','C'].forEach(function(k){var a=rd.answers.q6[k];rows.push([R.pid,R.order,rd.round,rd.view,rd.fire,'q6'+k,a.answer+' (confidence '+a.confidence+')',k==='C'?'':rd.correct['q6'+k],rd.timesMs.q6,rd.hiddenMs.q6])});
     rows.push([R.pid,R.order,rd.round,rd.view,rd.fire,'ratings',rd.ratings.join(' '),'','','']);
     rows.push([R.pid,R.order,rd.round,rd.view,rd.fire,'practice','','',rd.practiceMs,'']);
   });
+  if(R.preference){rows.push([R.pid,R.order,'','','','preference_find',R.preference.find,'','','']);rows.push([R.pid,R.order,'','','','preference_real',R.preference.real,'','','']);}
+  rows.push([R.pid,R.order,'','','','confusing_comment',R.comment||'','','','']);rows.push([R.pid,R.order,'','','','view1_comment',R.view1Comment||'','','','']);
   return rows.map(function(r){return r.map(function(c){c=(c===undefined||c===null)?'':String(c);return /[",\n]/.test(c)?'"'+c.replace(/"/g,'""')+'"':c}).join(',')}).join('\n');
 }
 function dl(name,text,type){var a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type:type}));a.download=name;document.body.appendChild(a);a.click();a.remove()}
