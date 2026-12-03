@@ -72,7 +72,13 @@ function ramp(stops,t){t=Math.max(0,Math.min(1,t));
 function css(stops){return 'linear-gradient(90deg,'+stops.map(function(s){return s[1]+' '+Math.round(s[0]*100)+'%'}).join(',')+')'}
 function v(n){return getComputedStyle(document.documentElement).getPropertyValue(n).trim()}
 
-fetch(FILE).then(function(r){if(!r.ok)throw new Error(r.status+' for '+FILE);return r.json()}).then(go)
+var TRY=['data/','../data/','./'].map(function(d){return d+'cells_'+FIRE+'.json'}),TRIED=[];     // looks next to this page first, then one folder up
+function load(i){
+  if(i>=TRY.length)return Promise.reject(new Error('404 for '+TRIED.join(' or ')));
+  var u=new URL(TRY[i],location.href).href;TRIED.push(u);
+  return fetch(u).then(function(r){if(!r.ok)return load(i+1);return r.json()},function(){return load(i+1)});
+}
+load(0).then(go)
  .catch(function(e){document.getElementById('root').innerHTML='<div class="err">Could not load data ('+e.message+').</div>'});
 
 function go(D){
