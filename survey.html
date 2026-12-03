@@ -88,7 +88,7 @@ var ORDER=ORDERS[QS.get('order')]?+QS.get('order'):null;
 
 var DEFS=[
  ['Structural loss (GEDI)','GEDI stands for Global Ecosystem Dynamics Investigation, a NASA laser instrument on the International Space Station that measures the height of the forest. Structural loss is how much of that height has been lost compared with before the fire. 0 means no loss. 1 means all of the height is lost. A cell that gained structure or height counts as 0.'],
- ['Greenness ratio (NDVI)','NDVI stands for Normalized Difference Vegetation Index, a satellite measure of how green the vegetation is. The greenness ratio compares it with before the fire. 1 means the same greenness as before. Below 1 means less green than before.'],
+ ['Greenness ratio (NDVI)','NDVI stands for Normalized Difference Vegetation Index, a measure of how green the vegetation is. The greenness ratio compares it with before the fire. 1 means the same greenness as before. Below 1 means less green than before.'],
  ['Noise zone','GEDI data is noisy, because GEDI is not sampled at the same place each year. We refer to this as GEDI sampling error. Structural loss (GEDI) inside the noise zone is small enough that it could be noise. Loss above the zone is greater than the noise, and indicates real structural loss. Both views show the noise zone in red.'],
  ['Burn severity','How badly each cell burned (MTBS): high, moderate or low.'],
  ['Cell','Each square is a cell, which represents roughly a 1km aggregation of GEDI and NDVI data for burned forest.']
@@ -149,7 +149,7 @@ function intro(){
     setMain('<div class="center"><h1>Study 2</h1><p class="err">This link is missing its order number. Please use the link you were given (it ends in <code>?order=1</code> to <code>?order=4</code>).</p></div>');return;
   }
   setMain('<div class="center"><h1>Study 2: reading wildfire recovery</h1>'+
-   '<p>You will look at satellite measurements of forest recovery for two California wildfires. You will use a 3D view for one fire and a set of 2D maps for the other, and answer 6 questions each time. It takes about 25 minutes.</p>'+
+   '<p>You will look at satellite measurements of forest recovery for two California wildfires. You will use a 3D view for one fire and a set of 2D maps for the other, and answer 6 questions each time.</p>'+
    '<p>Pick one answer per question. <b>Each question is timed</b>, so please do not stop partway through a question. You cannot go back to an earlier question.</p>'+
    '<h2>Helpful definitions</h2>'+defsHTML()+
    '<p class="note">These definitions stay available during the questions.</p>'+
