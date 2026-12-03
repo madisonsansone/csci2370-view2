@@ -87,11 +87,11 @@ var QS=new URLSearchParams(location.search);
 var ORDER=ORDERS[QS.get('order')]?+QS.get('order'):null;
 
 var DEFS=[
- ['Structural loss','How much of the height and layering of the vegetation has been lost compared with before the fire. 0 means none; 1 means all of it. A cell that gained structure counts as 0.'],
- ['NDVI ratio (greenness)','How green the land looks from space now, compared with before the fire. 1 means the same as before; below 1 means less green.'],
- ['Noise zone','Satellite measurements of structure are noisy (GEDI sampling error). Structural loss inside the noise zone is small enough that it could be noise. Loss above the zone is larger than the noise, so it counts as real. Both views show the zone in red.'],
+ ['Structural loss (GEDI)','GEDI stands for Global Ecosystem Dynamics Investigation, a NASA laser instrument on the International Space Station that measures the height of the forest. Structural loss is how much of that height has been lost compared with before the fire. 0 means no loss. 1 means all of the height is lost. A cell that gained structure or height counts as 0.'],
+ ['Greenness ratio (NDVI)','NDVI stands for Normalized Difference Vegetation Index, a satellite measure of how green the vegetation is. The greenness ratio compares it with before the fire. 1 means the same greenness as before. Below 1 means less green than before.'],
+ ['Noise zone','GEDI data is noisy, because GEDI is not sampled at the same place each year. We refer to this as GEDI sampling error. Structural loss (GEDI) inside the noise zone is small enough that it could be noise. Loss above the zone is greater than the noise, and indicates real structural loss. Both views show the noise zone in red.'],
  ['Burn severity','How badly each cell burned (MTBS): high, moderate or low.'],
- ['Cell','Each square is a cell, roughly 0.9 km tall and 0.7 km wide. Every cell is burned land.']
+ ['Cell','Each square is a cell, which represents roughly a 1km aggregation of GEDI and NDVI data for burned forest.']
 ];
 function defsHTML(){return '<dl class="defs">'+DEFS.map(function(d){return '<dt>'+d[0]+'</dt><dd>'+d[1]+'</dd>'}).join('')+'</dl>'}
 
@@ -100,9 +100,9 @@ var QUESTIONS=[
   opts:[['down','Down'],['same','About the same'],['up10','Up by about 10 percentage points'],['up20','Up by about 20 percentage points'],['up30','Up by about 30 percentage points'],['up40','Up by about 40 percentage points']]},
  {id:'q2',type:'radio',text:'Compare 2022 with 2025. Across the burned area overall, what happened?',
   opts:[['greener-less-loss','Greener, with less structural loss (more structure)'],['greener-more-loss','Greener, but with more structural loss (less structure)'],['browner-more-loss','Less green and more structural loss'],['none','No clear change in either']]},
- {id:'q3',type:'radio',text:'Look at 2025. What share of burned cells are mostly green (NDVI ratio 0.8 or higher) but clearly above the noise zone (real structural loss)?',
+ {id:'q3',type:'radio',text:'Look at 2025. What share of burned cells are mostly green (greenness ratio 0.8 or higher) but clearly above the noise zone (real structural loss)?',
   opts:[['a','Under 2%'],['b','About 5–15%'],['c','About 25–40%'],['d','More than half']]},
- {id:'q4',type:'numbers',text:'Look at 2025. Find one cell that is mostly green (NDVI ratio 0.8 or higher) but above the noise zone. Hover over it and write the two numbers you see. If you cannot find one, tick “none”.'},
+ {id:'q4',type:'numbers',text:'Look at 2025. Find one cell that is mostly green (greenness ratio 0.8 or higher) but above the noise zone. Hover over it and write the two numbers you see. If you cannot find one, tick “none”.'},
  {id:'q5',type:'radio',text:'Look at 2025. Of the cells that are mostly green but above the noise zone, which burn severity has the most?',
   opts:[['high','High'],['moderate','Moderate'],['low','Low']]},
  {id:'q6',type:'abc',text:'Look at 2025. Three cells are marked A, B and C in the view. For each, is the structural loss real (above the noise zone), or could it be noise (inside the zone)? Then rate how confident you are, from 1 (guessing) to 5 (certain).'}
@@ -149,8 +149,8 @@ function intro(){
     setMain('<div class="center"><h1>Study 2</h1><p class="err">This link is missing its order number. Please use the link you were given (it ends in <code>?order=1</code> to <code>?order=4</code>).</p></div>');return;
   }
   setMain('<div class="center"><h1>Study 2: reading wildfire recovery</h1>'+
-   '<p>You will look at satellite measurements of two California wildfires. You will use a 3D view for one fire and a set of 2D maps for the other, and answer 6 questions each time. It takes about 25 minutes.</p>'+
-   '<p>Pick one answer per question. There are no trick questions, and you are not being tested. The tool is. <b>Each question is timed</b>, so please work at a comfortable pace and do not stop partway through a question. You cannot go back to an earlier question.</p>'+
+   '<p>You will look at satellite measurements of forest recovery for two California wildfires. You will use a 3D view for one fire and a set of 2D maps for the other, and answer 6 questions each time. It takes about 25 minutes.</p>'+
+   '<p>Pick one answer per question. <b>Each question is timed</b>, so please do not stop partway through a question. You cannot go back to an earlier question.</p>'+
    '<h2>Helpful definitions</h2>'+defsHTML()+
    '<p class="note">These definitions stay available during the questions.</p>'+
    '<p><label>Participant ID<br><input type="text" id="pid" value="'+esc(S.pid)+'" placeholder="e.g. S01" autocomplete="off"></label></p>'+
@@ -199,7 +199,7 @@ function question(){
 }
 function inputHTML(q){
   if(q.type==='radio')return q.opts.map(function(o){return '<label class="opt"><input type="radio" name="a" value="'+o[0]+'"><span>'+esc(o[1])+'</span></label>'}).join('');
-  if(q.type==='numbers')return '<div class="row2"><div><span>Structural loss</span><input type="text" id="n1" inputmode="decimal" placeholder="e.g. 0.55"></div><div><span>NDVI ratio</span><input type="text" id="n2" inputmode="decimal" placeholder="e.g. 0.85"></div></div>'+
+  if(q.type==='numbers')return '<div class="row2"><div><span>Structural loss (GEDI)</span><input type="text" id="n1" inputmode="decimal" placeholder="e.g. 0.55"></div><div><span>Greenness ratio (NDVI)</span><input type="text" id="n2" inputmode="decimal" placeholder="e.g. 0.85"></div></div>'+
      '<label class="opt"><input type="checkbox" id="none"><span>None: I cannot find one</span></label>';
   if(q.type==='abc'){
     return '<table class="six"><tr><th>Cell</th><th>Your answer</th><th>Confidence</th></tr>'+['A','B','C'].map(function(k){
